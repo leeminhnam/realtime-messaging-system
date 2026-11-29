@@ -18,6 +18,7 @@ import java.util.function.BooleanSupplier;
 
 public class PrivateChatController {
     private static final Gson gson = new Gson();
+    private static final int HISTORY_PAGE_SIZE = 50;
 
     private final PrivateChatPanel view;
     private final PrintWriter writer;
@@ -81,6 +82,9 @@ public class PrivateChatController {
     }
 
     private void initEventHandlers() {
+        // Bấm "Xem tin nhắn cũ hơn"
+        view.getMessageListPanel().setLoadOlderListener(this::loadOlderMessages);
+
         // Gửi tin chữ
         view.getInputPanel().setSendMessageListener(content -> {
             sendPrivateMessage(content);
@@ -118,11 +122,28 @@ public class PrivateChatController {
         chatReadListener.accept(partner.getUsername());
 
         // Tải lịch sử
+        requestHistory(partner.getUsername(), 0);
+    }
+
+    // Tải thêm một trang tin cũ hơn tin cũ nhất đang hiển thị
+    private void loadOlderMessages() {
+        String partner = view.getCurrentPartnerUsername();
+        int oldestId = view.getMessageListPanel().getOldestMessageId();
+        if (partner != null && oldestId > 0) {
+            requestHistory(partner, oldestId);
+        }
+    }
+
+    // Gửi GET_CHAT_HISTORY, beforeId = 0 là lấy trang mới nhất
+    private void requestHistory(String targetUser, int beforeId) {
         JsonObject req = new JsonObject();
         req.addProperty("action", "GET_CHAT_HISTORY");
         JsonObject data = new JsonObject();
-        data.addProperty("targetUser", partner.getUsername());
-        data.addProperty("limit", 50);
+        data.addProperty("targetUser", targetUser);
+        data.addProperty("limit", HISTORY_PAGE_SIZE);
+        if (beforeId > 0) {
+            data.addProperty("beforeId", beforeId);
+        }
         req.add("data", data);
 
         writer.println(gson.toJson(req));
@@ -150,6 +171,8 @@ public class PrivateChatController {
         if (resData == null) return;
 
         String targetUser = resData.has("targetUser") ? resData.get("targetUser").getAsString() : "";
+        int beforeId = resData.has("beforeId") ? resData.get("beforeId").getAsInt() : 0;
+        boolean hasMore = resData.has("hasMore") && resData.get("hasMore").getAsBoolean();
         List<ChatMessage> list = new ArrayList<>();
         if (resData.has("messages")) {
             JsonArray arr = resData.getAsJsonArray("messages");
@@ -165,7 +188,11 @@ public class PrivateChatController {
             String activeUser = view.getCurrentPartnerUsername();
             if (activeUser != null && activeUser.equalsIgnoreCase(targetUser)) {
                 activeConversationId = resData.get("conversationId").getAsInt();
-                view.getMessageListPanel().setMessages(list);
+                if (beforeId > 0) {
+                    view.getMessageListPanel().prependMessages(list, hasMore);
+                } else {
+                    view.getMessageListPanel().setMessages(list, hasMore);
+                }
             }
         });
     }

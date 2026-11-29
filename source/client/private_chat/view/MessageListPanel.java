@@ -17,12 +17,32 @@ public class MessageListPanel extends JPanel {
         this.showSenderName = showSenderName;
     }
 
+    // Nút "Xem tin nhắn cũ hơn" luôn nằm đầu danh sách, chỉ hiện khi còn tin cũ
+    private final JButton btnLoadOlder = new JButton("Xem tin nhắn cũ hơn");
+    private final JPanel loadOlderRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 4));
+    private Runnable loadOlderListener = () -> {};
+
+    public void setLoadOlderListener(Runnable listener) {
+        loadOlderListener = listener;
+    }
+
     public MessageListPanel() {
         setLayout(new BorderLayout());
 
         contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
         contentPanel.setBackground(new Color(250, 250, 252));
         contentPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        btnLoadOlder.setFocusPainted(false);
+        btnLoadOlder.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        btnLoadOlder.addActionListener(e -> {
+            btnLoadOlder.setEnabled(false);
+            btnLoadOlder.setText("Đang tải...");
+            loadOlderListener.run();
+        });
+        loadOlderRow.setOpaque(false);
+        loadOlderRow.add(btnLoadOlder);
+        loadOlderRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, loadOlderRow.getPreferredSize().height));
 
         // Bọc trong JScrollPane
         scrollPane = new JScrollPane(contentPanel);
@@ -32,10 +52,20 @@ public class MessageListPanel extends JPanel {
         scrollPane.getVerticalScrollBar().setUnitIncrement(16);
 
         add(scrollPane, BorderLayout.CENTER);
+        contentPanel.add(loadOlderRow);
+        setHasMore(false);
     }
 
-    // Ngày của tin nhắn cuối cùng đang hiển thị, để biết khi nào cần vạch ngăn ngày mới
+    // Ngày của tin đầu tiên và tin cuối cùng đang hiển thị, để biết khi nào cần vạch ngăn ngày mới
+    private String firstDateKey = null;
     private String lastDateKey = null;
+
+    // Id của tin cũ nhất đang hiển thị, dùng làm beforeId khi tải thêm tin cũ
+    private int oldestMessageId = 0;
+
+    public int getOldestMessageId() {
+        return oldestMessageId;
+    }
 
     // Thêm tin vào cuối rồi cuộn xuống
     public void addMessage(ChatMessage msg) {
@@ -45,26 +75,75 @@ public class MessageListPanel extends JPanel {
         scrollToBottom();
     }
 
-    // Nạp toàn bộ lịch sử tin nhắn
-    public void setMessages(List<ChatMessage> messages) {
-        contentPanel.removeAll();
-        lastDateKey = null;
+    // Nạp trang lịch sử mới nhất, hasMore cho biết còn tin cũ hơn để tải tiếp không
+    public void setMessages(List<ChatMessage> messages, boolean hasMore) {
+        clearMessages();
         if (messages != null) {
             for (ChatMessage msg : messages) {
                 appendMessage(msg);
             }
         }
+        setHasMore(hasMore);
         contentPanel.revalidate();
         contentPanel.repaint();
         scrollToBottom();
     }
 
-    // Xóa hết bong bóng tin nhắn
-    public void clearMessages() {
-        contentPanel.removeAll();
-        lastDateKey = null;
+    // Chèn một trang tin cũ hơn lên đầu, giữ nguyên vị trí đang xem
+    public void prependMessages(List<ChatMessage> olderMessages, boolean hasMore) {
+        JScrollBar vertical = scrollPane.getVerticalScrollBar();
+        int heightBefore = contentPanel.getPreferredSize().height;
+        int valueBefore = vertical.getValue();
+
+        // Tin cuối của trang cũ cùng ngày với tin đầu đang hiện thì bỏ vạch ngăn ngày đang đứng đầu
+        if (olderMessages != null && !olderMessages.isEmpty()) {
+            String olderLastDateKey = olderMessages.get(olderMessages.size() - 1).getDateKey();
+            if (!olderLastDateKey.isEmpty() && olderLastDateKey.equals(firstDateKey)) {
+                contentPanel.remove(1);
+            }
+
+            int insertIndex = 1;
+            String previousDateKey = null;
+            for (ChatMessage msg : olderMessages) {
+                String dateKey = msg.getDateKey();
+                if (!dateKey.isEmpty() && !dateKey.equals(previousDateKey)) {
+                    contentPanel.add(createDateSeparator(msg.getFormattedDate()), insertIndex++);
+                    previousDateKey = dateKey;
+                }
+                contentPanel.add(new MessageBubblePanel(msg, showSenderName), insertIndex++);
+            }
+            firstDateKey = olderMessages.get(0).getDateKey();
+            oldestMessageId = olderMessages.get(0).getId();
+        }
+
+        setHasMore(hasMore);
         contentPanel.revalidate();
         contentPanel.repaint();
+
+        // Phần mới chèn làm nội dung cao thêm bao nhiêu thì cuộn xuống bấy nhiêu
+        SwingUtilities.invokeLater(() -> {
+            int addedHeight = contentPanel.getPreferredSize().height - heightBefore;
+            vertical.setValue(valueBefore + addedHeight);
+        });
+    }
+
+    // Xóa hết bong bóng tin nhắn, chỉ giữ lại hàng nút tải tin cũ
+    public void clearMessages() {
+        contentPanel.removeAll();
+        contentPanel.add(loadOlderRow);
+        setHasMore(false);
+        firstDateKey = null;
+        lastDateKey = null;
+        oldestMessageId = 0;
+        contentPanel.revalidate();
+        contentPanel.repaint();
+    }
+
+    // Hiện hoặc ẩn nút tải tin cũ, đồng thời đưa nút về trạng thái bấm được
+    private void setHasMore(boolean hasMore) {
+        loadOlderRow.setVisible(hasMore);
+        btnLoadOlder.setEnabled(true);
+        btnLoadOlder.setText("Xem tin nhắn cũ hơn");
     }
 
     // Sang ngày khác so với tin trước thì chèn vạch ngăn ghi ngày, rồi mới thêm bong bóng
@@ -75,6 +154,11 @@ public class MessageListPanel extends JPanel {
             lastDateKey = dateKey;
         }
         contentPanel.add(new MessageBubblePanel(msg, showSenderName));
+
+        if (oldestMessageId == 0) {
+            firstDateKey = dateKey;
+            oldestMessageId = msg.getId();
+        }
     }
 
     // Nhãn ngày nằm giữa khung chat

@@ -92,6 +92,9 @@ public class GroupChatModuleTest {
         List<GroupMessage> last2 = GroupMessageDAO.getHistory(id, 2);
         check("group message: limit=2 lấy 2 tin mới nhất theo thứ tự cũ -> mới",
                 last2.size() == 2 && "tin 2".equals(last2.get(0).getContent()) && "tin 3".equals(last2.get(1).getContent()));
+        List<GroupMessage> older = GroupMessageDAO.getHistory(id, last2.get(0).getId(), 2);
+        check("group message: beforeId chỉ lấy tin cũ hơn tin đó",
+                older.size() == 1 && "tin 1".equals(older.get(0).getContent()));
 
         GroupMessage ghost = GroupMessageDAO.saveMessage(id, "khong_ton_tai", "từ user lạ");
         check("group message: người gửi không có hồ sơ -> dùng username làm tên hiển thị",

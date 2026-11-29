@@ -23,6 +23,7 @@ import java.util.List;
 
 public class GroupChatController {
     private static final Gson gson = new Gson();
+    private static final int HISTORY_PAGE_SIZE = 50;
 
     private final JFrame parent;
     private final GroupListPanel listView;
@@ -54,6 +55,8 @@ public class GroupChatController {
         listView.setCreateListener(this::showCreateDialog);
 
         chatView.setMembersListener(this::showMembersDialog);
+
+        chatView.getMessageListPanel().setLoadOlderListener(this::loadOlderMessages);
 
         chatView.getInputPanel().setSendMessageListener(this::sendGroupMessage);
 
@@ -154,10 +157,26 @@ public class GroupChatController {
         }
         chatView.showGroup(group);
         chatView.getMessageListPanel().clearMessages();
+        requestHistory(group.getId(), 0);
+    }
 
+    // Tải thêm một trang tin cũ hơn tin cũ nhất đang hiển thị
+    private void loadOlderMessages() {
+        int groupId = chatView.getCurrentGroupId();
+        int oldestId = chatView.getMessageListPanel().getOldestMessageId();
+        if (groupId != 0 && oldestId > 0) {
+            requestHistory(groupId, oldestId);
+        }
+    }
+
+    // Gửi GET_GROUP_HISTORY, beforeId = 0 là lấy trang mới nhất
+    private void requestHistory(int groupId, int beforeId) {
         JsonObject data = new JsonObject();
-        data.addProperty("groupId", group.getId());
-        data.addProperty("limit", 50);
+        data.addProperty("groupId", groupId);
+        data.addProperty("limit", HISTORY_PAGE_SIZE);
+        if (beforeId > 0) {
+            data.addProperty("beforeId", beforeId);
+        }
         sendRequest("GET_GROUP_HISTORY", data);
     }
 
@@ -404,7 +423,14 @@ public class GroupChatController {
         for (JsonElement elem : data.getAsJsonArray("messages")) {
             list.add(ChatMessage.fromJson(elem.getAsJsonObject(), currentUsername));
         }
-        chatView.getMessageListPanel().setMessages(list);
+
+        int beforeId = data.has("beforeId") ? data.get("beforeId").getAsInt() : 0;
+        boolean hasMore = data.has("hasMore") && data.get("hasMore").getAsBoolean();
+        if (beforeId > 0) {
+            chatView.getMessageListPanel().prependMessages(list, hasMore);
+        } else {
+            chatView.getMessageListPanel().setMessages(list, hasMore);
+        }
     }
 
     // Nhận tin nhắn mới

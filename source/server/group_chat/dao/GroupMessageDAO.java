@@ -80,16 +80,24 @@ public class GroupMessageDAO {
         return null;
     }
 
+    // Lấy N tin mới nhất của nhóm, trả về theo thứ tự cũ đến mới
     public static List<GroupMessage> getHistory(int groupId, int limit) {
+        return getHistory(groupId, 0, limit);
+    }
+
+    // Lấy N tin ngay trước tin beforeId (beforeId <= 0 là lấy tin mới nhất), trả về theo thứ tự cũ đến mới
+    public static List<GroupMessage> getHistory(int groupId, int beforeId, int limit) {
         List<GroupMessage> list = new ArrayList<>();
+        int upperId = beforeId > 0 ? beforeId : Integer.MAX_VALUE;
         String sql = "SELECT * FROM (" + SELECT_MESSAGE
-                + "WHERE m.group_id = ? ORDER BY m.id DESC LIMIT ?) ORDER BY id ASC";
+                + "WHERE m.group_id = ? AND m.id < ? ORDER BY m.id DESC LIMIT ?) ORDER BY id ASC";
 
         try (Connection conn = DatabaseManager.getConnection();
                 PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
             pstmt.setInt(1, groupId);
-            pstmt.setInt(2, limit);
+            pstmt.setInt(2, upperId);
+            pstmt.setInt(3, limit);
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
                     list.add(readMessage(rs));

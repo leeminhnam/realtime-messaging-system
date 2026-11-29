@@ -347,31 +347,38 @@ public class GroupChatHandler {
         }
     }
 
-    // Lịch sử nhóm
+    // Lịch sử nhóm, có beforeId thì lấy trang tin cũ hơn tin đó
     private static void handleGetHistory(JsonObject data, PrintWriter writer, String currentUsername) {
         int groupId = data.has("groupId") ? data.get("groupId").getAsInt() : 0;
-        int limit = data.has("limit") ? data.get("limit").getAsInt() : DEFAULT_HISTORY_LIMIT;
-        // SQLite hiểu LIMIT âm là không giới hạn, nên ép về khoảng 1..MAX_HISTORY_LIMIT
-        if (limit <= 0) {
-            limit = DEFAULT_HISTORY_LIMIT;
-        } else if (limit > MAX_HISTORY_LIMIT) {
-            limit = MAX_HISTORY_LIMIT;
-        }
+        int beforeId = data.has("beforeId") ? data.get("beforeId").getAsInt() : 0;
+        int limit = readHistoryLimit(data);
 
         if (GroupDAO.getRole(groupId, currentUsername) == null) {
             sendResponse(writer, "GET_GROUP_HISTORY_RESPONSE", "FAILED", "Bạn không thuộc nhóm này!", null);
             return;
         }
 
+        List<GroupMessage> history = GroupMessageDAO.getHistory(groupId, beforeId, limit);
         JsonArray arr = new JsonArray();
-        for (GroupMessage m : GroupMessageDAO.getHistory(groupId, limit)) {
+        for (GroupMessage m : history) {
             arr.add(messageToJson(m));
         }
 
         JsonObject resData = new JsonObject();
         resData.addProperty("groupId", groupId);
+        resData.addProperty("beforeId", beforeId);
+        resData.addProperty("hasMore", history.size() == limit);
         resData.add("messages", arr);
         sendResponse(writer, "GET_GROUP_HISTORY_RESPONSE", "SUCCESS", "Tải lịch sử nhóm thành công!", resData);
+    }
+
+    // SQLite hiểu LIMIT âm là không giới hạn, nên ép về khoảng 1..MAX_HISTORY_LIMIT
+    private static int readHistoryLimit(JsonObject data) {
+        int limit = data.has("limit") ? data.get("limit").getAsInt() : DEFAULT_HISTORY_LIMIT;
+        if (limit <= 0) {
+            return DEFAULT_HISTORY_LIMIT;
+        }
+        return Math.min(limit, MAX_HISTORY_LIMIT);
     }
 
     // Báo GROUP_UPDATED để Client tự tải lại danh sách nhóm

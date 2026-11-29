@@ -80,6 +80,12 @@ public class PrivateChatModuleTest {
         check("message: limit=2 lấy 2 tin mới nhất theo thứ tự cũ -> mới",
                 last2.size() == 2 && "tin 3".equals(last2.get(0).getContent())
                         && "tin 4".equals(last2.get(1).getContent()));
+        List<Message> older2 = MessageDAO.getMessagesByConversationId(conv.getId(), last2.get(0).getId(), 2);
+        check("message: beforeId lấy 2 tin ngay trước tin đó theo thứ tự cũ -> mới",
+                older2.size() == 2 && "xin chào".equals(older2.get(0).getContent())
+                        && "chào bạn".equals(older2.get(1).getContent()));
+        check("message: beforeId là tin đầu tiên -> không còn tin cũ hơn",
+                MessageDAO.getMessagesByConversationId(conv.getId(), m1.getId(), 2).isEmpty());
         check("message: getMessagesBetweenUsers lấy đủ 4 tin",
                 MessageDAO.getMessagesBetweenUsers("pc_chi", "pc_bao", 50).size() == 4);
 

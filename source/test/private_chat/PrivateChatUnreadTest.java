@@ -240,7 +240,7 @@ public class PrivateChatUnreadTest {
         }
 
         @Override
-        public void setMessages(List<ChatMessage> messages) {
+        public void setMessages(List<ChatMessage> messages, boolean hasMore) {
             count = messages.size();
         }
 

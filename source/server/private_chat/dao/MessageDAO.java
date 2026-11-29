@@ -70,21 +70,28 @@ public class MessageDAO {
 
     // Lấy N tin mới nhất, trả về theo thứ tự cũ đến mới
     public static List<Message> getMessagesByConversationId(int conversationId, int limit) {
+        return getMessagesByConversationId(conversationId, 0, limit);
+    }
+
+    // Lấy N tin ngay trước tin beforeId (beforeId <= 0 là lấy tin mới nhất), trả về theo thứ tự cũ đến mới
+    public static List<Message> getMessagesByConversationId(int conversationId, int beforeId, int limit) {
         List<Message> list = new ArrayList<>();
+        int upperId = beforeId > 0 ? beforeId : Integer.MAX_VALUE;
 
         String sql = "SELECT * FROM ("
                 + "  SELECT id, conversation_id, sender_username, content, sent_at, is_read "
                 + "  FROM messages "
-                + "  WHERE conversation_id = ? "
-                + "  ORDER BY sent_at DESC, id DESC "
+                + "  WHERE conversation_id = ? AND id < ? "
+                + "  ORDER BY id DESC "
                 + "  LIMIT ?"
-                + ") sub ORDER BY sent_at ASC, id ASC";
+                + ") sub ORDER BY id ASC";
 
         try (Connection conn = DatabaseManager.getConnection();
                 PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
             pstmt.setInt(1, conversationId);
-            pstmt.setInt(2, limit);
+            pstmt.setInt(2, upperId);
+            pstmt.setInt(3, limit);
 
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {

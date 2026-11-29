@@ -219,6 +219,7 @@ public final class HttpApiAdapter {
             case "GET_CHAT_HISTORY":
                 stringField(data, "targetUser", true);
                 intField(data, "limit", false, 1);
+                intField(data, "beforeId", false, 1);
                 break;
             case "MARK_MESSAGES_READ":
                 intField(data, "conversationId", true, 1);
@@ -251,6 +252,7 @@ public final class HttpApiAdapter {
             case "GET_GROUP_HISTORY":
                 intField(data, "groupId", true, 1);
                 intField(data, "limit", false, 1);
+                intField(data, "beforeId", false, 1);
                 break;
             case "SEND_FILE":
                 stringField(data, "receiver", true);

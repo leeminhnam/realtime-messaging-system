@@ -15,6 +15,10 @@ import java.util.Map;
 public class PrivateChatHandler {
     private static final Gson gson = new Gson();
 
+    // Giới hạn số tin mỗi lần tải lịch sử
+    public static final int DEFAULT_HISTORY_LIMIT = 50;
+    public static final int MAX_HISTORY_LIMIT = 100;
+
     // Các action của chat riêng
     public static boolean isPrivateChatAction(String action) {
         return "SEND_PRIVATE_MESSAGE".equalsIgnoreCase(action)
@@ -137,7 +141,7 @@ public class PrivateChatHandler {
         }
     }
 
-    // Lấy lịch sử, đồng thời đánh dấu đã đọc tin của người kia
+    // Lấy lịch sử (có beforeId thì lấy trang tin cũ hơn tin đó), đồng thời đánh dấu đã đọc tin của người kia
     private static void handleGetChatHistory(JsonObject data, PrintWriter writer, String currentUsername) {
         if (!data.has("targetUser")) {
             sendResponse(writer, "GET_CHAT_HISTORY_RESPONSE", "FAILED", "Thiếu thông tin người cần lấy tin nhắn!", null);
@@ -145,7 +149,8 @@ public class PrivateChatHandler {
         }
 
         String targetUser = data.get("targetUser").getAsString().trim();
-        int limit = data.has("limit") ? data.get("limit").getAsInt() : 50;
+        int beforeId = data.has("beforeId") ? data.get("beforeId").getAsInt() : 0;
+        int limit = readHistoryLimit(data);
 
         Conversation conv = ConversationDAO.getOrCreateConversation(currentUsername, targetUser);
         if (conv == null) {
@@ -154,7 +159,7 @@ public class PrivateChatHandler {
         }
 
         // Lấy tin nhắn cũ
-        List<Message> history = MessageDAO.getMessagesByConversationId(conv.getId(), limit);
+        List<Message> history = MessageDAO.getMessagesByConversationId(conv.getId(), beforeId, limit);
 
         // Mở hội thoại thì coi như đã đọc tin của người kia
         MessageDAO.markMessagesAsRead(conv.getId(), currentUsername);
@@ -162,9 +167,20 @@ public class PrivateChatHandler {
         JsonObject resData = new JsonObject();
         resData.addProperty("conversationId", conv.getId());
         resData.addProperty("targetUser", targetUser);
+        resData.addProperty("beforeId", beforeId);
+        resData.addProperty("hasMore", history.size() == limit);
         resData.add("messages", gson.toJsonTree(history));
 
         sendResponse(writer, "GET_CHAT_HISTORY_RESPONSE", "SUCCESS", "Tải lịch sử chat thành công!", resData);
+    }
+
+    // SQLite hiểu LIMIT âm là không giới hạn, nên ép về khoảng 1..MAX_HISTORY_LIMIT
+    private static int readHistoryLimit(JsonObject data) {
+        int limit = data.has("limit") ? data.get("limit").getAsInt() : DEFAULT_HISTORY_LIMIT;
+        if (limit <= 0) {
+            return DEFAULT_HISTORY_LIMIT;
+        }
+        return Math.min(limit, MAX_HISTORY_LIMIT);
     }
 
     // Client gửi khi đang mở hội thoại mà có tin mới
