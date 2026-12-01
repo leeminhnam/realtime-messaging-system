@@ -1,3 +1,4 @@
+import account.view.ChangePasswordDialog;
 import account.view.ProfileDialog;
 import account.view.UserListPanel;
 import com.google.gson.JsonArray;
@@ -27,6 +28,7 @@ public class MainFrame extends JFrame {
     private volatile boolean loggingOut = false;
 
     private JLabel lblUserInfo;
+    private ChangePasswordDialog activeChangePasswordDialog;
     private UserListPanel userListPanel;
     private JTabbedPane sidebarTabs;
     private PrivateChatPanel privateChatPanel;
@@ -77,6 +79,7 @@ public class MainFrame extends JFrame {
         rightHeaderPanel.setOpaque(false);
 
         JButton btnProfile = new JButton("Hồ sơ cá nhân");
+        JButton btnChangePassword = new JButton("Đổi mật khẩu");
         JButton btnLogout = new JButton("Đăng xuất");
 
         // Mở hộp thoại hồ sơ cá nhân
@@ -86,9 +89,17 @@ public class MainFrame extends JFrame {
             }).setVisible(true);
         });
 
+        // Mở hộp thoại đổi mật khẩu riêng
+        btnChangePassword.addActionListener(e -> {
+            activeChangePasswordDialog = new ChangePasswordDialog(this, writer);
+            activeChangePasswordDialog.setVisible(true);
+            activeChangePasswordDialog = null;
+        });
+
         btnLogout.addActionListener(e -> logoutToLoginFrame());
 
         rightHeaderPanel.add(btnProfile);
+        rightHeaderPanel.add(btnChangePassword);
         rightHeaderPanel.add(btnLogout);
 
         headerPanel.add(lblUserInfo, BorderLayout.WEST);
@@ -249,10 +260,10 @@ public class MainFrame extends JFrame {
 
                             SwingUtilities.invokeLater(() -> {
                                 NotificationToast.showNotification(this, notifType, senderUser, senderFullName, notifMessage, targetSender -> {
-                                    // Bấm vào thông báo thì mở luôn hội thoại đó
-                                    sidebarTabs.setSelectedIndex(0);
-                                    userListPanel.selectUser(targetSender);
-                                });
+                                            // Bấm vào thông báo thì mở luôn hội thoại đó
+                                            sidebarTabs.setSelectedIndex(0);
+                                            userListPanel.selectUser(targetSender);
+                                        });
                             });
                         }
                     }
@@ -278,6 +289,26 @@ public class MainFrame extends JFrame {
                                 updateUserInfoDisplay();
                             } else {
                                 JOptionPane.showMessageDialog(this, message, "Lỗi", JOptionPane.ERROR_MESSAGE);
+                            }
+                        });
+                    }
+                    // Phản hồi khi đổi mật khẩu
+                    else if ("CHANGE_PASSWORD_RESPONSE".equalsIgnoreCase(action)) {
+                        String status = msg.get("status").getAsString();
+                        String message = msg.get("message").getAsString();
+                        SwingUtilities.invokeLater(() -> {
+                            Component dialogParent = activeChangePasswordDialog != null ? activeChangePasswordDialog
+                                    : this;
+                            if ("SUCCESS".equalsIgnoreCase(status)) {
+                                JOptionPane.showMessageDialog(dialogParent, message, "Thành công",
+                                        JOptionPane.INFORMATION_MESSAGE);
+                                if (activeChangePasswordDialog != null) {
+                                    activeChangePasswordDialog.dispose();
+                                    activeChangePasswordDialog = null;
+                                }
+                            } else {
+                                JOptionPane.showMessageDialog(dialogParent, message, "Lỗi",
+                                        JOptionPane.ERROR_MESSAGE);
                             }
                         });
                     }

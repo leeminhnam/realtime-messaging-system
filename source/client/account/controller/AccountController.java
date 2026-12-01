@@ -109,4 +109,18 @@ public final class AccountController {
         req.add("data", data);
         writer.println(req.toString());
     }
+
+    /**
+     * Sử dụng Socket của MainFrame; phản hồi CHANGE_PASSWORD_RESPONSE do MainFrame
+     * nhận.
+     */
+    public static void sendChangePassword(PrintWriter writer, String oldPassword, String newPassword) {
+        JsonObject req = new JsonObject();
+        req.addProperty("action", "CHANGE_PASSWORD");
+        JsonObject data = new JsonObject();
+        data.addProperty("oldPassword", oldPassword);
+        data.addProperty("newPassword", newPassword);
+        req.add("data", data);
+        writer.println(req.toString());
+    }
 }

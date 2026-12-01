@@ -17,6 +17,7 @@ public class AccountHandler {
         return "REGISTER".equalsIgnoreCase(action)
                 || "LOGIN".equalsIgnoreCase(action)
                 || "UPDATE_PROFILE".equalsIgnoreCase(action)
+                || "CHANGE_PASSWORD".equalsIgnoreCase(action)
                 || "GET_USER_LIST".equalsIgnoreCase(action);
     }
 
@@ -38,6 +39,10 @@ public class AccountHandler {
 
                 case "UPDATE_PROFILE":
                     handleUpdateProfile(currentUsername, data, writer);
+                    break;
+
+                case "CHANGE_PASSWORD":
+                    handleChangePassword(currentUsername, data, writer);
                     break;
 
                 case "GET_USER_LIST":
@@ -119,6 +124,41 @@ public class AccountHandler {
             sendResponse(writer, "UPDATE_PROFILE_RESPONSE", "SUCCESS", "Cập nhật hồ sơ thành công!", resData);
         } else {
             sendResponse(writer, "UPDATE_PROFILE_RESPONSE", "FAILED", "Lỗi cập nhật CSDL!", null);
+        }
+    }
+
+    // Đổi mật khẩu
+    private static void handleChangePassword(String currentUsername, JsonObject data, PrintWriter writer) {
+        if (currentUsername == null || currentUsername.isEmpty()) {
+            sendResponse(writer, "CHANGE_PASSWORD_RESPONSE", "FAILED", "Bạn chưa đăng nhập!", null);
+            return;
+        }
+
+        String oldPassword = data.has("oldPassword") ? data.get("oldPassword").getAsString() : "";
+        String newPassword = data.has("newPassword") ? data.get("newPassword").getAsString() : "";
+
+        if (oldPassword.isEmpty() || newPassword.isEmpty()) {
+            sendResponse(writer, "CHANGE_PASSWORD_RESPONSE", "FAILED", "Mật khẩu không được để trống!", null);
+            return;
+        }
+
+        if (oldPassword.equals(newPassword)) {
+            sendResponse(writer, "CHANGE_PASSWORD_RESPONSE", "FAILED",
+                    "Mật khẩu mới phải khác mật khẩu hiện tại!", null);
+            return;
+        }
+
+        String result = UserDAO.changePassword(currentUsername, oldPassword, newPassword);
+        switch (result) {
+            case "SUCCESS":
+                sendResponse(writer, "CHANGE_PASSWORD_RESPONSE", "SUCCESS", "Đổi mật khẩu thành công!", null);
+                break;
+            case "WRONG_OLD_PASSWORD":
+                sendResponse(writer, "CHANGE_PASSWORD_RESPONSE", "FAILED", "Mật khẩu hiện tại không chính xác!", null);
+                break;
+            default:
+                sendResponse(writer, "CHANGE_PASSWORD_RESPONSE", "FAILED", "Lỗi cập nhật mật khẩu trong CSDL!", null);
+                break;
         }
     }
 

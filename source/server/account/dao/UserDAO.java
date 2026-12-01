@@ -106,6 +106,39 @@ public class UserDAO {
         }
     }
 
+    // Đổi mật khẩu: kiểm tra mật khẩu hiện tại bằng BCrypt rồi mới cập nhật mật
+    // khẩu mới
+    public static String changePassword(String username, String oldPassword, String newPassword) {
+        String selectSql = "SELECT password FROM users WHERE username = ?";
+        String updateSql = "UPDATE users SET password = ? WHERE username = ?";
+
+        try (Connection conn = DatabaseManager.getConnection();
+                PreparedStatement selectStmt = conn.prepareStatement(selectSql)) {
+            selectStmt.setString(1, username);
+            ResultSet rs = selectStmt.executeQuery();
+
+            if (!rs.next()) {
+                return "NOT_FOUND";
+            }
+
+            String storedHash = rs.getString("password");
+            if (!BCrypt.checkpw(oldPassword, storedHash)) {
+                return "WRONG_OLD_PASSWORD";
+            }
+
+            // Băm mật khẩu mới bằng BCrypt trước khi lưu vào CSDL
+            String newHashedPassword = BCrypt.hashpw(newPassword, BCrypt.gensalt());
+            try (PreparedStatement updateStmt = conn.prepareStatement(updateSql)) {
+                updateStmt.setString(1, newHashedPassword);
+                updateStmt.setString(2, username);
+                return updateStmt.executeUpdate() > 0 ? "SUCCESS" : "ERROR";
+            }
+        } catch (SQLException e) {
+            System.err.println("[UserDAO] Lỗi đổi mật khẩu: " + e.getMessage());
+            return "ERROR";
+        }
+    }
+
     // Lấy thông tin một người dùng theo username
     public static Map<String, String> getUserByUsername(String username) {
         String sql = "SELECT username, full_name, avatar, status FROM users WHERE username = ?";
