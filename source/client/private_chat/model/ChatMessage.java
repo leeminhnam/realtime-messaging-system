@@ -12,6 +12,7 @@ public class ChatMessage {
     private String sentAt;
     private boolean isMine;
     private boolean isRead;
+    private boolean isRecalled;
 
     public ChatMessage() {
     }
@@ -60,6 +61,8 @@ public class ChatMessage {
         boolean isMine = sender.equalsIgnoreCase(currentUsername);
 
         ChatMessage msg = new ChatMessage(id, convId, sender, receiver, content, sentAt, isMine, isRead);
+        msg.isRecalled = json.has("isRecalled") && !json.get("isRecalled").isJsonNull()
+                && json.get("isRecalled").getAsBoolean();
         // Họ tên người gửi, chỉ tin nhắn nhóm mới có
         if (json.has("senderFullName") && !json.get("senderFullName").isJsonNull()) {
             msg.senderName = json.get("senderFullName").getAsString();
@@ -167,6 +170,15 @@ public class ChatMessage {
 
     public void setMine(boolean mine) {
         isMine = mine;
+    }
+
+    public boolean isRecalled() {
+        return isRecalled;
+    }
+
+    public void recall() {
+        isRecalled = true;
+        content = "";
     }
 
     public boolean isRead() {

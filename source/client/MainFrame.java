@@ -215,6 +215,16 @@ public class MainFrame extends JFrame {
                             privateChatController.onMessageReceived(data);
                         }
                     }
+                    else if ("RECALL_PRIVATE_MESSAGE_RESPONSE".equalsIgnoreCase(action)
+                            || "PRIVATE_MESSAGE_RECALLED".equalsIgnoreCase(action)) {
+                        boolean success = msg.has("status") && "SUCCESS".equalsIgnoreCase(msg.get("status").getAsString());
+                        if (success && msg.has("data")) {
+                            privateChatController.onMessageRecalled(msg.getAsJsonObject("data"));
+                        } else {
+                            String message = msg.has("message") ? msg.get("message").getAsString() : "Không thể thu hồi tin nhắn";
+                            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, message, "Lỗi", JOptionPane.ERROR_MESSAGE));
+                        }
+                    }
                     // Phản hồi khi gửi tin chữ
                     else if ("SEND_PRIVATE_MESSAGE_RESPONSE".equalsIgnoreCase(action)) {
                         String status = msg.has("status") ? msg.get("status").getAsString() : "";
@@ -246,7 +256,14 @@ public class MainFrame extends JFrame {
                         String status = msg.has("status") ? msg.get("status").getAsString() : "";
                         if ("SUCCESS".equalsIgnoreCase(status) && msg.has("data")) {
                             JsonObject data = msg.getAsJsonObject("data");
-                            FileClientManager.getInstance().onDownloadResponse(data);
+                            SwingUtilities.invokeLater(() -> FileClientManager.getInstance().onDownloadResponse(data));
+                        } else {
+                            JsonObject data = msg.has("data") ? msg.getAsJsonObject("data") : null;
+                            String message = msg.has("message") ? msg.get("message").getAsString() : "Không thể tải tệp";
+                            SwingUtilities.invokeLater(() -> {
+                                FileClientManager.getInstance().onDownloadFailed(data);
+                                JOptionPane.showMessageDialog(this, message, "Lỗi", JOptionPane.ERROR_MESSAGE);
+                            });
                         }
                     }
                     // Thông báo nổi khi có tin nhắn hoặc tệp mới

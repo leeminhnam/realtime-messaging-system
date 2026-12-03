@@ -44,7 +44,7 @@ public class MessageDAO {
 
     // Lấy tin nhắn theo id
     public static Message getMessageById(int id) {
-        String sql = "SELECT id, conversation_id, sender_username, content, sent_at, is_read "
+        String sql = "SELECT id, conversation_id, sender_username, content, sent_at, is_read, is_recalled "
                 + "FROM messages WHERE id = ?";
 
         try (Connection conn = DatabaseManager.getConnection();
@@ -59,7 +59,8 @@ public class MessageDAO {
                             rs.getString("sender_username"),
                             rs.getString("content"),
                             rs.getString("sent_at"),
-                            rs.getInt("is_read") == 1);
+                            rs.getInt("is_read") == 1,
+                            rs.getInt("is_recalled") == 1);
                 }
             }
         } catch (SQLException e) {
@@ -79,7 +80,7 @@ public class MessageDAO {
         int upperId = beforeId > 0 ? beforeId : Integer.MAX_VALUE;
 
         String sql = "SELECT * FROM ("
-                + "  SELECT id, conversation_id, sender_username, content, sent_at, is_read "
+                + "  SELECT id, conversation_id, sender_username, content, sent_at, is_read, is_recalled "
                 + "  FROM messages "
                 + "  WHERE conversation_id = ? AND id < ? "
                 + "  ORDER BY id DESC "
@@ -101,7 +102,8 @@ public class MessageDAO {
                             rs.getString("sender_username"),
                             rs.getString("content"),
                             rs.getString("sent_at"),
-                            rs.getInt("is_read") == 1));
+                            rs.getInt("is_read") == 1,
+                            rs.getInt("is_recalled") == 1));
                 }
             }
         } catch (SQLException e) {
@@ -117,6 +119,21 @@ public class MessageDAO {
             return new ArrayList<>();
         }
         return getMessagesByConversationId(conv.getId(), limit);
+    }
+
+    // Điều kiện nằm ngay trong UPDATE để hai yêu cầu thu hồi không cùng thành công.
+    public static boolean recallMessage(int messageId, String senderUsername) {
+        String sql = "UPDATE messages SET content = '', is_recalled = 1 "
+                + "WHERE id = ? AND sender_username = ? AND is_recalled = 0";
+        try (Connection conn = DatabaseManager.getConnection();
+                PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, messageId);
+            pstmt.setString(2, senderUsername);
+            return pstmt.executeUpdate() == 1;
+        } catch (SQLException e) {
+            System.err.println("[MessageDAO] Lỗi thu hồi tin nhắn: " + e.getMessage());
+            return false;
+        }
     }
 
     // Chỉ đánh dấu tin do người kia gửi

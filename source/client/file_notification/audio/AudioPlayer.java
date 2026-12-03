@@ -6,6 +6,16 @@ import java.io.ByteArrayInputStream;
 public class AudioPlayer {
     private static AudioPlayer instance;
     private Clip activeClip;
+    private int activeFileId;
+
+    public synchronized void playFile(int fileId, byte[] wavBytes, Runnable onComplete) {
+        play(wavBytes, onComplete);
+        activeFileId = fileId;
+    }
+
+    public synchronized void stopFile(int fileId) {
+        if (activeFileId == fileId) stop();
+    }
     private Runnable activeCompleteCallback;
 
     public static synchronized AudioPlayer getInstance() {
@@ -57,6 +67,7 @@ public class AudioPlayer {
 
     // Dừng âm thanh đang phát
     public synchronized void stop() {
+        activeFileId = 0;
         if (activeClip != null) {
             try {
                 if (activeClip.isRunning()) {

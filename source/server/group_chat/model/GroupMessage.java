@@ -7,6 +7,7 @@ public class GroupMessage {
     private String senderFullName;
     private String content;
     private String sentAt;
+    private boolean isRecalled;
 
     public GroupMessage(int id, int groupId, String senderUsername, String senderFullName, String content,
             String sentAt) {
@@ -16,6 +17,16 @@ public class GroupMessage {
         this.senderFullName = senderFullName;
         this.content = content;
         this.sentAt = sentAt;
+    }
+
+    public GroupMessage(int id, int groupId, String senderUsername, String senderFullName, String content,
+            String sentAt, boolean isRecalled) {
+        this(id, groupId, senderUsername, senderFullName, content, sentAt);
+        this.isRecalled = isRecalled;
+    }
+
+    public boolean isRecalled() {
+        return isRecalled;
     }
 
     public int getId() {

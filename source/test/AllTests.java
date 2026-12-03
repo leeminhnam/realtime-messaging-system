@@ -16,6 +16,7 @@ public class AllTests {
         PrivateChatModuleTest.run();      // Module 2
         GroupChatModuleTest.run();        // Module 3
         FileNotificationModuleTest.run(); // Module 4
+        MessageRecallTest.run();          // Thu hồi văn bản và tài nguyên
 
         System.exit(TestSupport.summary());
     }

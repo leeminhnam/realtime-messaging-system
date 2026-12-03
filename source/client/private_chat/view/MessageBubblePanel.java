@@ -13,30 +13,71 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.util.function.Consumer;
 
 public class MessageBubblePanel extends JPanel {
 
     // Có hiện tên người gửi phía trên tin nhắn của người khác không (chat nhóm)
     private final boolean showSender;
+    private final ChatMessage message;
+    private final Consumer<ChatMessage> recallListener;
+    private boolean playingAudio;
+    private ImageViewerDialog imageViewer;
 
     public MessageBubblePanel(ChatMessage msg) {
         this(msg, false);
     }
 
     public MessageBubblePanel(ChatMessage msg, boolean showSender) {
+        this(msg, showSender, ignored -> {});
+    }
+
+    public MessageBubblePanel(ChatMessage msg, boolean showSender, Consumer<ChatMessage> recallListener) {
         this.showSender = showSender;
+        this.message = msg;
+        this.recallListener = recallListener;
         setOpaque(false);
+        setLayout(new FlowLayout(msg.isMine() ? FlowLayout.RIGHT : FlowLayout.LEFT, 16, 4));
+        render();
+    }
 
-        boolean isMine = msg.isMine();
-        setLayout(new FlowLayout(isMine ? FlowLayout.RIGHT : FlowLayout.LEFT, 16, 4));
+    public int getMessageId() {
+        return message.getId();
+    }
 
-        MediaContent media = MediaContent.parse(msg.getContent());
-        if (media != null && media.isMedia()) {
-            // Tin nhắn tệp
-            add(createMediaBubble(msg, media, isMine));
-        } else {
-            // Tin nhắn chữ
-            add(createTextBubble(msg, isMine));
+    public void recall() {
+        message.recall();
+        if (playingAudio) AudioPlayer.getInstance().stop();
+        if (imageViewer != null) imageViewer.dispose();
+        removeAll();
+        setComponentPopupMenu(null);
+        render();
+        revalidate();
+        repaint();
+    }
+
+    private void render() {
+        if (message.isRecalled()) {
+            add(createTextBubble(message, message.isMine()));
+            return;
+        }
+        MediaContent media = MediaContent.parse(message.getContent());
+        add(media != null && media.isMedia()
+                ? createMediaBubble(message, media, message.isMine())
+                : createTextBubble(message, message.isMine()));
+        if (message.isMine() && message.getId() > 0) {
+            JPopupMenu menu = new JPopupMenu();
+            JMenuItem recallItem = new JMenuItem("Thu hồi");
+            recallItem.addActionListener(e -> recallListener.accept(message));
+            menu.add(recallItem);
+            installRecallMenu(this, menu);
+        }
+    }
+
+    private void installRecallMenu(JComponent component, JPopupMenu menu) {
+        component.setComponentPopupMenu(menu);
+        for (Component child : component.getComponents()) {
+            if (child instanceof JComponent) installRecallMenu((JComponent) child, menu);
         }
     }
 
@@ -60,7 +101,8 @@ public class MessageBubblePanel extends JPanel {
         bubbleBox.setLayout(new BoxLayout(bubbleBox, BoxLayout.Y_AXIS));
         bubbleBox.setBorder(BorderFactory.createEmptyBorder(8, 12, 6, 12));
 
-        String safeContent = escapeHtml(msg.getContent()).replace("\n", "<br/>");
+        String safeContent = msg.isRecalled() ? "<i>Tin nhắn đã được thu hồi</i>"
+                : escapeHtml(msg.getContent()).replace("\n", "<br/>");
         String htmlText = "<html><body style='width: 300px; font-family: Segoe UI, sans-serif; font-size: 11pt; color: "
                 + (isMine ? "#FFFFFF" : "#141414") + ";'>" + safeContent + "</body></html>";
 
@@ -173,6 +215,7 @@ public class MessageBubblePanel extends JPanel {
 
         // Ảnh được tải sau, có dữ liệu rồi mới vẽ
         FileClientManager.getInstance().getFileData(media.getFileId(), imageBytes -> {
+            if (message.isRecalled()) return;
             try {
                 BufferedImage original = ImageIO.read(new ByteArrayInputStream(imageBytes));
                 if (original != null) {
@@ -193,13 +236,16 @@ public class MessageBubblePanel extends JPanel {
                     lblThumb.addMouseListener(new MouseAdapter() {
                         @Override
                         public void mouseClicked(MouseEvent e) {
+                            if (!SwingUtilities.isLeftMouseButton(e) || message.isRecalled()) return;
                             Frame topFrame = (Frame) SwingUtilities.getWindowAncestor(card);
-                            new ImageViewerDialog(topFrame, imageBytes, media.getFileName()).setVisible(true);
+                            imageViewer = new ImageViewerDialog(topFrame, media.getFileId(), imageBytes, media.getFileName());
+                            imageViewer.setVisible(true);
                         }
                     });
 
                     btnSave.addActionListener(e -> {
-                        FileClientManager.getInstance().saveFileToDisk(card, media.getFileName(), imageBytes);
+                        if (message.isRecalled()) return;
+                        FileClientManager.getInstance().saveFileToDisk(card, media.getFileId(), media.getFileName(), imageBytes);
                     });
                 }
             } catch (Exception ex) {
@@ -254,17 +300,21 @@ public class MessageBubblePanel extends JPanel {
             } else {
                 btnPlay.setText("⌛...");
                 FileClientManager.getInstance().getFileData(media.getFileId(), wavBytes -> {
+                    if (message.isRecalled()) return;
                     btnPlay.setText("⏸ Dừng");
-                    AudioPlayer.getInstance().play(wavBytes, () -> {
+                    AudioPlayer.getInstance().playFile(media.getFileId(), wavBytes, () -> {
+                        playingAudio = false;
                         SwingUtilities.invokeLater(() -> btnPlay.setText("▶ Phát"));
                     });
+                    playingAudio = AudioPlayer.getInstance().isPlaying();
                 });
             }
         });
 
         btnSave.addActionListener(e -> {
             FileClientManager.getInstance().getFileData(media.getFileId(), wavBytes -> {
-                FileClientManager.getInstance().saveFileToDisk(card, media.getFileName(), wavBytes);
+                if (message.isRecalled()) return;
+                FileClientManager.getInstance().saveFileToDisk(card, media.getFileId(), media.getFileName(), wavBytes);
             });
         });
     }
@@ -324,6 +374,7 @@ public class MessageBubblePanel extends JPanel {
         btnOpen.addActionListener(e -> {
             btnOpen.setText("⌛...");
             FileClientManager.getInstance().getFileData(media.getFileId(), videoBytes -> {
+                if (message.isRecalled()) return;
                 btnOpen.setText("▶ Xem");
                 FileClientManager.getInstance().openVideo(card, media.getFileName(), videoBytes);
             });
@@ -331,7 +382,8 @@ public class MessageBubblePanel extends JPanel {
 
         btnSave.addActionListener(e -> {
             FileClientManager.getInstance().getFileData(media.getFileId(), videoBytes -> {
-                FileClientManager.getInstance().saveFileToDisk(card, media.getFileName(), videoBytes);
+                if (message.isRecalled()) return;
+                FileClientManager.getInstance().saveFileToDisk(card, media.getFileId(), media.getFileName(), videoBytes);
             });
         });
     }
@@ -378,8 +430,9 @@ public class MessageBubblePanel extends JPanel {
         btnDownload.addActionListener(e -> {
             btnDownload.setText("⌛...");
             FileClientManager.getInstance().getFileData(media.getFileId(), fileBytes -> {
+                if (message.isRecalled()) return;
                 btnDownload.setText("💾 Tải");
-                FileClientManager.getInstance().saveFileToDisk(card, media.getFileName(), fileBytes);
+                FileClientManager.getInstance().saveFileToDisk(card, media.getFileId(), media.getFileName(), fileBytes);
             });
         });
     }

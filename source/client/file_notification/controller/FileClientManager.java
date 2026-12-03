@@ -21,6 +21,21 @@ public class FileClientManager {
 
     // Cache các tệp đã tải: fileId -> dữ liệu
     private final Map<Integer, byte[]> fileCache = new ConcurrentHashMap<>();
+    private final Set<Integer> recalledFileIds = ConcurrentHashMap.newKeySet();
+
+    public void recallFile(int fileId) {
+        if (fileId <= 0) return;
+        recalledFileIds.add(fileId);
+        fileCache.remove(fileId);
+        downloadListeners.remove(fileId);
+        file_notification.audio.AudioPlayer.getInstance().stopFile(fileId);
+    }
+
+    public void onDownloadFailed(JsonObject data) {
+        if (data != null && data.has("fileId")) {
+            downloadListeners.remove(data.get("fileId").getAsInt());
+        }
+    }
 
     // Danh sách callback đang chờ dữ liệu của từng fileId
     private final Map<Integer, List<Consumer<byte[]>>> downloadListeners = new ConcurrentHashMap<>();
@@ -46,6 +61,7 @@ public class FileClientManager {
     public void resetSession() {
         writer = null;
         fileCache.clear();
+        recalledFileIds.clear();
         downloadListeners.clear();
     }
 
@@ -130,13 +146,15 @@ public class FileClientManager {
 
     // Có trong cache thì trả luôn, chưa có thì gửi DOWNLOAD_FILE
     public void getFileData(PrintWriter writer, int fileId, Consumer<byte[]> callback) {
-        if (fileId <= 0) return;
+        if (fileId <= 0 || recalledFileIds.contains(fileId)) return;
 
         // Đã có trong cache
         byte[] cached = fileCache.get(fileId);
         if (cached != null) {
             if (callback != null) {
-                SwingUtilities.invokeLater(() -> callback.accept(cached));
+                SwingUtilities.invokeLater(() -> {
+                    if (!recalledFileIds.contains(fileId)) callback.accept(cached);
+                });
             }
             return;
         }
@@ -163,6 +181,7 @@ public class FileClientManager {
 
         try {
             int fileId = resData.get("fileId").getAsInt();
+            if (recalledFileIds.contains(fileId)) return;
             String base64 = resData.get("base64Data").getAsString();
             byte[] fileBytes = Base64.getDecoder().decode(base64);
 
@@ -174,7 +193,9 @@ public class FileClientManager {
             if (callbacks != null) {
                 for (Consumer<byte[]> cb : callbacks) {
                     if (cb != null) {
-                        SwingUtilities.invokeLater(() -> cb.accept(fileBytes));
+                        SwingUtilities.invokeLater(() -> {
+                            if (!recalledFileIds.contains(fileId)) cb.accept(fileBytes);
+                        });
                     }
                 }
             }
@@ -185,13 +206,17 @@ public class FileClientManager {
 
     // Tệp mình vừa gửi thì cho luôn vào cache, khỏi tải lại
     public void cacheFileBytes(int fileId, byte[] bytes) {
-        if (fileId > 0 && bytes != null) {
+        if (fileId > 0 && bytes != null && !recalledFileIds.contains(fileId)) {
             fileCache.put(fileId, bytes);
         }
     }
 
     // Lưu tệp về máy
-    public void saveFileToDisk(Component parent, String fileName, byte[] data) {
+    public boolean isFileRecalled(int fileId) {
+        return recalledFileIds.contains(fileId);
+    }
+
+    public void saveFileToDisk(Component parent, int fileId, String fileName, byte[] data) {
         if (data == null || data.length == 0) {
             JOptionPane.showMessageDialog(parent, "Dữ liệu tệp chưa sẵn sàng hoặc rỗng!", "Lỗi", JOptionPane.ERROR_MESSAGE);
             return;
@@ -200,7 +225,7 @@ public class FileClientManager {
         JFileChooser chooser = new JFileChooser();
         chooser.setSelectedFile(new File(fileName));
         int res = chooser.showSaveDialog(parent);
-        if (res == JFileChooser.APPROVE_OPTION) {
+        if (res == JFileChooser.APPROVE_OPTION && !isFileRecalled(fileId)) {
             File target = chooser.getSelectedFile();
             try (FileOutputStream fos = new FileOutputStream(target)) {
                 fos.write(data);

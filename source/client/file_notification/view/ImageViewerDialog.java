@@ -10,14 +10,16 @@ import java.io.FileOutputStream;
 
 public class ImageViewerDialog extends JDialog {
     private final byte[] imageBytes;
+    private final int fileId;
     private final String fileName;
     private BufferedImage originalImage;
     private double zoomFactor = 1.0;
     private JLabel lblImage;
     private JScrollPane scrollPane;
 
-    public ImageViewerDialog(Frame parent, byte[] imageBytes, String fileName) {
+    public ImageViewerDialog(Frame parent, int fileId, byte[] imageBytes, String fileName) {
         super(parent, "Xem ảnh: " + fileName, true);
+        this.fileId = fileId;
         this.imageBytes = imageBytes;
         this.fileName = fileName;
 
@@ -107,7 +109,8 @@ public class ImageViewerDialog extends JDialog {
         JFileChooser fileChooser = new JFileChooser();
         fileChooser.setSelectedFile(new File(fileName));
         int res = fileChooser.showSaveDialog(this);
-        if (res == JFileChooser.APPROVE_OPTION) {
+        if (res == JFileChooser.APPROVE_OPTION
+                && !file_notification.controller.FileClientManager.getInstance().isFileRecalled(fileId)) {
             File target = fileChooser.getSelectedFile();
             try (FileOutputStream fos = new FileOutputStream(target)) {
                 fos.write(imageBytes);

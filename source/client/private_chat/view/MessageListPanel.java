@@ -5,10 +5,35 @@ import private_chat.model.ChatMessage;
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Consumer;
 
 public class MessageListPanel extends JPanel {
     private final JPanel contentPanel = new JPanel();
     private final JScrollPane scrollPane;
+    private Consumer<ChatMessage> recallListener = ignored -> {};
+    private final java.util.Set<Integer> recalledIds = new java.util.HashSet<>();
+    private final Map<Integer, MessageBubblePanel> bubbles = new HashMap<>();
+
+    public void setRecallListener(Consumer<ChatMessage> listener) {
+        recallListener = listener;
+    }
+
+    public void recallMessage(int messageId) {
+        recalledIds.add(messageId);
+        MessageBubblePanel bubble = bubbles.get(messageId);
+        if (bubble != null) bubble.recall();
+        contentPanel.revalidate();
+        contentPanel.repaint();
+    }
+
+    private MessageBubblePanel createBubble(ChatMessage msg) {
+        if (recalledIds.contains(msg.getId())) msg.recall();
+        MessageBubblePanel bubble = new MessageBubblePanel(msg, showSenderName, recallListener);
+        bubbles.put(msg.getId(), bubble);
+        return bubble;
+    }
 
     // Có hiện tên người gửi trên bong bóng của người khác không (dùng cho chat nhóm)
     private boolean showSenderName = false;
@@ -77,7 +102,7 @@ public class MessageListPanel extends JPanel {
 
     // Nạp trang lịch sử mới nhất, hasMore cho biết còn tin cũ hơn để tải tiếp không
     public void setMessages(List<ChatMessage> messages, boolean hasMore) {
-        clearMessages();
+        resetMessages();
         if (messages != null) {
             for (ChatMessage msg : messages) {
                 appendMessage(msg);
@@ -110,7 +135,7 @@ public class MessageListPanel extends JPanel {
                     contentPanel.add(createDateSeparator(msg.getFormattedDate()), insertIndex++);
                     previousDateKey = dateKey;
                 }
-                contentPanel.add(new MessageBubblePanel(msg, showSenderName), insertIndex++);
+                contentPanel.add(createBubble(msg), insertIndex++);
             }
             firstDateKey = olderMessages.get(0).getDateKey();
             oldestMessageId = olderMessages.get(0).getId();
@@ -129,6 +154,12 @@ public class MessageListPanel extends JPanel {
 
     // Xóa hết bong bóng tin nhắn, chỉ giữ lại hàng nút tải tin cũ
     public void clearMessages() {
+        recalledIds.clear();
+        resetMessages();
+    }
+
+    private void resetMessages() {
+        bubbles.clear();
         contentPanel.removeAll();
         contentPanel.add(loadOlderRow);
         setHasMore(false);
@@ -153,7 +184,7 @@ public class MessageListPanel extends JPanel {
             contentPanel.add(createDateSeparator(msg.getFormattedDate()));
             lastDateKey = dateKey;
         }
-        contentPanel.add(new MessageBubblePanel(msg, showSenderName));
+        contentPanel.add(createBubble(msg));
 
         if (oldestMessageId == 0) {
             firstDateKey = dateKey;

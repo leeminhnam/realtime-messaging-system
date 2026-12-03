@@ -108,6 +108,24 @@ public class FileAttachmentDAO {
         return null;
     }
 
+    // message_id của chat riêng và chat nhóm có thể trùng nhau, nên luôn lọc cả phạm vi.
+    public static int getFileIdByMessage(int messageId, int conversationId, int groupId) {
+        String sql = "SELECT id FROM file_attachments "
+                + "WHERE message_id = ? AND conversation_id = ? AND group_id = ?";
+        try (Connection conn = DatabaseManager.getConnection();
+                PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, messageId);
+            pstmt.setInt(2, conversationId);
+            pstmt.setInt(3, groupId);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                return rs.next() ? rs.getInt("id") : 0;
+            }
+        } catch (SQLException e) {
+            System.err.println("[FileAttachmentDAO] Lỗi tìm tệp của tin nhắn: " + e.getMessage());
+            return 0;
+        }
+    }
+
     // Tệp được lưu trước tin nhắn nên phải gắn messageId sau
     public static void updateMessageId(int fileId, int messageId) {
         String sql = "UPDATE file_attachments SET message_id = ? WHERE id = ?";

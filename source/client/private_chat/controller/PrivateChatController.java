@@ -82,6 +82,15 @@ public class PrivateChatController {
     }
 
     private void initEventHandlers() {
+        view.getMessageListPanel().setRecallListener(msg -> {
+            JsonObject req = new JsonObject();
+            req.addProperty("action", "RECALL_PRIVATE_MESSAGE");
+            JsonObject data = new JsonObject();
+            data.addProperty("messageId", msg.getId());
+            req.add("data", data);
+            writer.println(gson.toJson(req));
+        });
+
         // Bấm "Xem tin nhắn cũ hơn"
         view.getMessageListPanel().setLoadOlderListener(this::loadOlderMessages);
 
@@ -231,6 +240,20 @@ public class PrivateChatController {
                 markMessagesRead(msg.getConversationId());
             } else {
                 unreadListener.accept(sender);
+            }
+        });
+    }
+
+    public void onMessageRecalled(JsonObject data) {
+        if (data == null) return;
+        SwingUtilities.invokeLater(() -> {
+            if (data.has("fileId")) FileClientManager.getInstance().recallFile(data.get("fileId").getAsInt());
+            String partner = view.getCurrentPartnerUsername();
+            String sender = data.get("sender").getAsString();
+            String receiver = data.get("receiver").getAsString();
+            String target = sender.equalsIgnoreCase(currentUsername) ? receiver : sender;
+            if (partner != null && partner.equalsIgnoreCase(target)) {
+                view.getMessageListPanel().recallMessage(data.get("messageId").getAsInt());
             }
         });
     }

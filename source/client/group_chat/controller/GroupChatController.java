@@ -57,6 +57,11 @@ public class GroupChatController {
         chatView.setMembersListener(this::showMembersDialog);
 
         chatView.getMessageListPanel().setLoadOlderListener(this::loadOlderMessages);
+        chatView.getMessageListPanel().setRecallListener(msg -> {
+            JsonObject data = new JsonObject();
+            data.addProperty("messageId", msg.getId());
+            sendRequest("RECALL_GROUP_MESSAGE", data);
+        });
 
         chatView.getInputPanel().setSendMessageListener(this::sendGroupMessage);
 
@@ -94,6 +99,8 @@ public class GroupChatController {
                 || "SEND_GROUP_FILE_RESPONSE".equalsIgnoreCase(action)
                 || "GET_GROUP_HISTORY_RESPONSE".equalsIgnoreCase(action)
                 || "RECEIVE_GROUP_MESSAGE".equalsIgnoreCase(action)
+                || "RECALL_GROUP_MESSAGE_RESPONSE".equalsIgnoreCase(action)
+                || "GROUP_MESSAGE_RECALLED".equalsIgnoreCase(action)
                 || "GROUP_UPDATED".equalsIgnoreCase(action);
     }
 
@@ -128,6 +135,15 @@ public class GroupChatController {
                 case "RECEIVE_GROUP_MESSAGE":
                     onMessageArrived(data, true);
                     showGroupNotification(data);
+                    break;
+                case "RECALL_GROUP_MESSAGE_RESPONSE":
+                case "GROUP_MESSAGE_RECALLED":
+                    if (success && data != null) {
+                        if (data.has("fileId")) FileClientManager.getInstance().recallFile(data.get("fileId").getAsInt());
+                        if (chatView.getCurrentGroupId() == data.get("groupId").getAsInt()) {
+                            chatView.getMessageListPanel().recallMessage(data.get("messageId").getAsInt());
+                        }
+                    } else showError(message);
                     break;
                 case "CREATE_GROUP_RESPONSE":
                     if (success) pendingOpenGroupId = data.get("groupId").getAsInt();

@@ -3,6 +3,7 @@ package private_chat.handler;
 import account.dao.UserDAO;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import file_notification.dao.FileAttachmentDAO;
 import private_chat.dao.ConversationDAO;
 import private_chat.dao.MessageDAO;
 import private_chat.model.Conversation;
@@ -23,7 +24,8 @@ public class PrivateChatHandler {
     public static boolean isPrivateChatAction(String action) {
         return "SEND_PRIVATE_MESSAGE".equalsIgnoreCase(action)
                 || "GET_CHAT_HISTORY".equalsIgnoreCase(action)
-                || "MARK_MESSAGES_READ".equalsIgnoreCase(action);
+                || "MARK_MESSAGES_READ".equalsIgnoreCase(action)
+                || "RECALL_PRIVATE_MESSAGE".equalsIgnoreCase(action);
     }
 
     // Mọi action chat riêng đều cần đăng nhập trước
@@ -42,6 +44,10 @@ public class PrivateChatHandler {
         switch (action) {
             case "SEND_PRIVATE_MESSAGE":
                 handleSendMessage(data, writer, currentUsername, onlineClients);
+                break;
+
+            case "RECALL_PRIVATE_MESSAGE":
+                handleRecallMessage(data, writer, currentUsername, onlineClients);
                 break;
 
             case "GET_CHAT_HISTORY":
@@ -138,6 +144,47 @@ public class PrivateChatHandler {
             System.out.println("[REALTIME CHAT] Đã chuyển tiếp tin nhắn và thông báo từ @" + senderUsername + " tới @" + receiverUsername);
         } else {
             System.out.println("[OFFLINE CHAT] Người nhận @" + receiverUsername + " đang offline. Đã lưu tin nhắn vào CSDL.");
+        }
+    }
+
+    private static void handleRecallMessage(JsonObject data, PrintWriter writer, String currentUsername,
+            Map<String, PrintWriter> onlineClients) {
+        final String response = "RECALL_PRIVATE_MESSAGE_RESPONSE";
+        int messageId;
+        try {
+            messageId = data.has("messageId") ? data.get("messageId").getAsInt() : 0;
+        } catch (RuntimeException e) {
+            messageId = 0;
+        }
+        Message message = messageId > 0 ? MessageDAO.getMessageById(messageId) : null;
+        if (message == null || !message.getSenderUsername().equalsIgnoreCase(currentUsername)) {
+            sendResponse(writer, response, "FAILED", "Không thể thu hồi tin nhắn này!", null);
+            return;
+        }
+        Conversation conversation = ConversationDAO.getConversationById(message.getConversationId());
+        if (conversation == null || (!currentUsername.equalsIgnoreCase(conversation.getUser1Username())
+                && !currentUsername.equalsIgnoreCase(conversation.getUser2Username()))) {
+            sendResponse(writer, response, "FAILED", "Không tìm thấy cuộc hội thoại!", null);
+            return;
+        }
+        int fileId = FileAttachmentDAO.getFileIdByMessage(messageId, message.getConversationId(), 0);
+        if (!MessageDAO.recallMessage(messageId, currentUsername)) {
+            sendResponse(writer, response, "FAILED", "Tin nhắn đã được thu hồi hoặc không thể cập nhật!", null);
+            return;
+        }
+        String receiver = conversation.getOtherUser(currentUsername);
+        JsonObject result = new JsonObject();
+        result.addProperty("messageId", messageId);
+        result.addProperty("conversationId", message.getConversationId());
+        result.addProperty("sender", message.getSenderUsername());
+        result.addProperty("receiver", receiver);
+        if (fileId > 0) result.addProperty("fileId", fileId);
+        sendResponse(writer, response, "SUCCESS", "Đã thu hồi tin nhắn!", result);
+        for (Map.Entry<String, PrintWriter> entry : onlineClients.entrySet()) {
+            if (entry.getKey().equalsIgnoreCase(receiver)) {
+                sendResponse(entry.getValue(), "PRIVATE_MESSAGE_RECALLED", "SUCCESS", "Đã thu hồi tin nhắn!", result);
+                break;
+            }
         }
     }
 

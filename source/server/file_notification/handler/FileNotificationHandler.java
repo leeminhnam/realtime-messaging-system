@@ -305,21 +305,41 @@ public class FileNotificationHandler {
 
         int fileId = data.get("fileId").getAsInt();
         FileAttachment attachment = FileAttachmentDAO.getFileAttachmentById(fileId);
+        JsonObject failureData = new JsonObject();
+        failureData.addProperty("fileId", fileId);
 
         if (attachment == null) {
-            sendResponse(writer, "DOWNLOAD_FILE_RESPONSE", "FAILED", "Không tìm thấy tệp yêu cầu!", null);
+            sendResponse(writer, "DOWNLOAD_FILE_RESPONSE", "FAILED", "Không tìm thấy tệp yêu cầu!", failureData);
             return;
         }
 
-        // Tệp trong nhóm chỉ thành viên nhóm mới được tải
-        if (attachment.getGroupId() > 0 && GroupDAO.getRole(attachment.getGroupId(), currentUsername) == null) {
-            sendResponse(writer, "DOWNLOAD_FILE_RESPONSE", "FAILED", "Bạn không có quyền tải tệp này!", null);
-            return;
+        if (attachment.getGroupId() > 0) {
+            GroupMessage linked = GroupMessageDAO.getMessageById(attachment.getMessageId());
+            if (GroupDAO.getRole(attachment.getGroupId(), currentUsername) == null) {
+                sendResponse(writer, "DOWNLOAD_FILE_RESPONSE", "FAILED", "Bạn không có quyền tải tệp này!", failureData);
+                return;
+            }
+            if (linked == null || linked.isRecalled() || linked.getGroupId() != attachment.getGroupId()) {
+                sendResponse(writer, "DOWNLOAD_FILE_RESPONSE", "FAILED", "Tệp không còn khả dụng hoặc đã được thu hồi!", failureData);
+                return;
+            }
+        } else {
+            Message linked = MessageDAO.getMessageById(attachment.getMessageId());
+            if (!currentUsername.equalsIgnoreCase(attachment.getSenderUsername())
+                    && !currentUsername.equalsIgnoreCase(attachment.getReceiverUsername())) {
+                sendResponse(writer, "DOWNLOAD_FILE_RESPONSE", "FAILED", "Bạn không có quyền tải tệp này!", failureData);
+                return;
+            }
+            if (linked == null || linked.isRecalled()
+                    || linked.getConversationId() != attachment.getConversationId()) {
+                sendResponse(writer, "DOWNLOAD_FILE_RESPONSE", "FAILED", "Tệp không còn khả dụng hoặc đã được thu hồi!", failureData);
+                return;
+            }
         }
 
         File file = new File(attachment.getStoredPath());
         if (!file.exists()) {
-            sendResponse(writer, "DOWNLOAD_FILE_RESPONSE", "FAILED", "Tệp không tồn tại trên máy chủ lưu trữ!", null);
+            sendResponse(writer, "DOWNLOAD_FILE_RESPONSE", "FAILED", "Tệp không tồn tại trên máy chủ lưu trữ!", failureData);
             return;
         }
 
@@ -338,7 +358,7 @@ public class FileNotificationHandler {
             System.out.println("[FILE DOWNLOAD] Đã gửi tệp #" + fileId + " (" + attachment.getFileName() + ") cho Client");
         } catch (IOException e) {
             System.err.println("[FILE LỖI] Đọc tệp thất bại: " + e.getMessage());
-            sendResponse(writer, "DOWNLOAD_FILE_RESPONSE", "FAILED", "Không thể đọc dữ liệu tệp từ đĩa!", null);
+            sendResponse(writer, "DOWNLOAD_FILE_RESPONSE", "FAILED", "Không thể đọc dữ liệu tệp từ đĩa!", failureData);
         }
     }
 

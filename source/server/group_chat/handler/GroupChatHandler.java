@@ -5,6 +5,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import file_notification.dao.FileAttachmentDAO;
 import group_chat.dao.GroupDAO;
 import group_chat.dao.GroupMessageDAO;
 import group_chat.model.ChatGroup;
@@ -36,7 +37,8 @@ public class GroupChatHandler {
                 || "LEAVE_GROUP".equalsIgnoreCase(action)
                 || "DELETE_GROUP".equalsIgnoreCase(action)
                 || "SEND_GROUP_MESSAGE".equalsIgnoreCase(action)
-                || "GET_GROUP_HISTORY".equalsIgnoreCase(action);
+                || "GET_GROUP_HISTORY".equalsIgnoreCase(action)
+                || "RECALL_GROUP_MESSAGE".equalsIgnoreCase(action);
     }
 
     public static void handleGroupChatAction(JsonObject req, PrintWriter writer, String currentUsername,
@@ -78,6 +80,9 @@ public class GroupChatHandler {
                 break;
             case "SEND_GROUP_MESSAGE":
                 handleSendMessage(data, writer, currentUsername, onlineClients);
+                break;
+            case "RECALL_GROUP_MESSAGE":
+                handleRecallMessage(data, writer, currentUsername, onlineClients);
                 break;
             case "GET_GROUP_HISTORY":
                 handleGetHistory(data, writer, currentUsername);
@@ -347,6 +352,41 @@ public class GroupChatHandler {
         }
     }
 
+    private static void handleRecallMessage(JsonObject data, PrintWriter writer, String currentUsername,
+            Map<String, PrintWriter> onlineClients) {
+        final String response = "RECALL_GROUP_MESSAGE_RESPONSE";
+        int messageId;
+        try {
+            messageId = data.has("messageId") ? data.get("messageId").getAsInt() : 0;
+        } catch (RuntimeException e) {
+            messageId = 0;
+        }
+        GroupMessage message = messageId > 0 ? GroupMessageDAO.getMessageById(messageId) : null;
+        if (message == null || !message.getSenderUsername().equalsIgnoreCase(currentUsername)
+                || GroupDAO.getRole(message.getGroupId(), currentUsername) == null) {
+            sendResponse(writer, response, "FAILED", "Không thể thu hồi tin nhắn này!", null);
+            return;
+        }
+        int fileId = FileAttachmentDAO.getFileIdByMessage(messageId, 0, message.getGroupId());
+        if (!GroupMessageDAO.recallMessage(messageId, currentUsername)) {
+            sendResponse(writer, response, "FAILED", "Tin nhắn đã được thu hồi hoặc không thể cập nhật!", null);
+            return;
+        }
+        JsonObject result = new JsonObject();
+        result.addProperty("messageId", messageId);
+        result.addProperty("groupId", message.getGroupId());
+        if (fileId > 0) result.addProperty("fileId", fileId);
+        sendResponse(writer, response, "SUCCESS", "Đã thu hồi tin nhắn!", result);
+        for (String member : getMemberUsernames(message.getGroupId())) {
+            if (!member.equalsIgnoreCase(currentUsername)) {
+                PrintWriter memberWriter = findWriter(onlineClients, member);
+                if (memberWriter != null) {
+                    sendResponse(memberWriter, "GROUP_MESSAGE_RECALLED", "SUCCESS", "Đã thu hồi tin nhắn!", result);
+                }
+            }
+        }
+    }
+
     // Lịch sử nhóm, có beforeId thì lấy trang tin cũ hơn tin đó
     private static void handleGetHistory(JsonObject data, PrintWriter writer, String currentUsername) {
         int groupId = data.has("groupId") ? data.get("groupId").getAsInt() : 0;
@@ -460,6 +500,7 @@ public class GroupChatHandler {
         obj.addProperty("senderFullName", m.getSenderFullName());
         obj.addProperty("content", m.getContent());
         obj.addProperty("sentAt", m.getSentAt());
+        obj.addProperty("isRecalled", m.isRecalled());
         return obj;
     }
 

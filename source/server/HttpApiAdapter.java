@@ -38,9 +38,10 @@ public final class HttpApiAdapter {
             "SEND_PRIVATE_MESSAGE", "GET_CHAT_HISTORY", "MARK_MESSAGES_READ",
             "CREATE_GROUP", "GET_MY_GROUPS", "GET_GROUP_MEMBERS", "ADD_GROUP_MEMBER",
             "REMOVE_GROUP_MEMBER", "TRANSFER_LEADER", "LEAVE_GROUP", "SEND_GROUP_MESSAGE",
-            "GET_GROUP_HISTORY", "SEND_FILE", "DOWNLOAD_FILE");
+            "GET_GROUP_HISTORY", "SEND_FILE", "DOWNLOAD_FILE", "RECALL_PRIVATE_MESSAGE", "RECALL_GROUP_MESSAGE");
     private static final Set<String> EVENTS = Set.of("USER_STATUS_CHANGE", "RECEIVE_PRIVATE_MESSAGE",
-            "RECEIVE_NOTIFICATION", "RECEIVE_GROUP_MESSAGE", "GROUP_UPDATED");
+            "RECEIVE_NOTIFICATION", "RECEIVE_GROUP_MESSAGE", "GROUP_UPDATED",
+            "PRIVATE_MESSAGE_RECALLED", "GROUP_MESSAGE_RECALLED");
     private static final int MAX_BODY_BYTES = 30 * 1024 * 1024;
     private static final int MAX_SESSIONS = 64;
     private static final int MAX_EVENTS = 256;
@@ -261,6 +262,10 @@ public final class HttpApiAdapter {
                 stringField(data, "fileType", false);
                 stringField(data, "caption", false);
                 intField(data, "duration", false, 0);
+                break;
+            case "RECALL_PRIVATE_MESSAGE":
+            case "RECALL_GROUP_MESSAGE":
+                intField(data, "messageId", true, 1);
                 break;
             case "DOWNLOAD_FILE":
                 intField(data, "fileId", true, 1);
