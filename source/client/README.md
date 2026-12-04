@@ -70,9 +70,9 @@ Máy chạy server cần mở cổng 8888 trên tường lửa.
 1. **Đăng ký / đăng nhập**: cửa sổ đầu tiên là `LoginFrame`. Bấm đăng ký để tạo tài khoản (username, họ tên, mật khẩu), sau đó đăng nhập.
 2. **Cửa sổ chính** (`MainFrame`):
    - Thanh bên có hai tab **Người dùng** và **Nhóm**. Tab Người dùng hiện trạng thái online/offline và số tin chưa đọc của từng người.
-   - Góc trên có nút **Hồ sơ cá nhân** (đổi họ tên, avatar) và **Đăng xuất**.
-3. **Chat 1-1**: chọn một người trong danh sách, gõ tin và gửi. Tin nhắn hiện dạng bong bóng, có dấu phân cách theo ngày, trạng thái đã đọc; bấm chuột phải vào tin nhắn của mình để chỉnh sửa (tin văn bản) hoặc thu hồi.
-4. **Chat nhóm**: ở tab Nhóm, tạo nhóm mới (chọn ít nhất 2 người khác). Trưởng nhóm thêm/xóa thành viên, chuyển quyền hoặc giải tán nhóm trong hộp thoại **Thành viên**. Thành viên thường có thể rời nhóm; hỗ trợ chỉnh sửa tin nhắn văn bản và thu hồi tin nhắn của mình.
+   - Góc trên có nút **Hồ sơ cá nhân** (đổi họ tên, avatar), **Đổi mật khẩu** và **Đăng xuất**.
+3. **Chat 1-1**: chọn một người trong danh sách, gõ tin và gửi. Tin nhắn hiện dạng bong bóng, có dấu phân cách theo ngày, trạng thái đã đọc và tải thêm tin cũ. Bấm **Tìm kiếm** trên header để tìm và nhảy tới tin nhắn; bấm chuột phải vào tin nhắn để **Trả lời** (cả tin chữ lẫn tệp), chỉnh sửa (tin văn bản của mình) hoặc thu hồi (tin của mình); bấm chuột trái vào khối trích dẫn trên tin trả lời để nhảy tới tin gốc.
+4. **Chat nhóm**: ở tab Nhóm, tạo nhóm mới (chọn ít nhất 2 người khác). Trưởng nhóm thêm/xóa thành viên, chuyển quyền hoặc giải tán nhóm trong hộp thoại **Thành viên**. Thành viên thường có thể rời nhóm; hỗ trợ tìm kiếm tin nhắn, trả lời tin nhắn (chữ và tệp), chỉnh sửa tin nhắn văn bản và thu hồi tin nhắn của mình.
 5. **Gửi tệp** (cả chat 1-1 và nhóm):
    - Nút đính kèm: chọn ảnh, video hoặc tài liệu (tối đa **20 MB**).
    - Nút micro: thu âm rồi gửi tin nhắn thoại.
@@ -90,11 +90,11 @@ Máy chạy server cần mở cổng 8888 trên tường lửa.
 | Gói nhận được | Xử lý tại |
 |---------------|-----------|
 | `USER_STATUS_CHANGE` | `UserListPanel` + `PrivateChatController` (cập nhật trạng thái đối tác) |
-| `UPDATE_PROFILE_RESPONSE` | `MainFrame` (cập nhật tên, avatar ở header) |
-| `RECEIVE_PRIVATE_MESSAGE`, `GET_CHAT_HISTORY_RESPONSE`, `SEND_PRIVATE_MESSAGE_RESPONSE`, `EDIT_PRIVATE_MESSAGE_RESPONSE`, `PRIVATE_MESSAGE_EDITED`, `RECALL_PRIVATE_MESSAGE_RESPONSE`, `PRIVATE_MESSAGE_RECALLED`, `SEND_FILE_RESPONSE` | `PrivateChatController` |
+| `UPDATE_PROFILE_RESPONSE`, `CHANGE_PASSWORD_RESPONSE` | `MainFrame` (cập nhật tên/avatar hoặc đóng hộp thoại đổi mật khẩu) |
+| `RECEIVE_PRIVATE_MESSAGE`, `GET_CHAT_HISTORY_RESPONSE`, `SEARCH_PRIVATE_MESSAGES_RESPONSE`, `SEND_PRIVATE_MESSAGE_RESPONSE`, `EDIT_PRIVATE_MESSAGE_RESPONSE`, `PRIVATE_MESSAGE_EDITED`, `RECALL_PRIVATE_MESSAGE_RESPONSE`, `PRIVATE_MESSAGE_RECALLED`, `SEND_FILE_RESPONSE` | `PrivateChatController` |
 | `DOWNLOAD_FILE_RESPONSE` | `FileClientManager` |
 | `RECEIVE_NOTIFICATION` | `NotificationToast` |
-| `GET_MY_GROUPS_RESPONSE`, `GROUP_UPDATED`, `GROUP_DELETED`, `GET_GROUP_MEMBERS_RESPONSE`, `GET_GROUP_HISTORY_RESPONSE`, `RECEIVE_GROUP_MESSAGE`, `EDIT_GROUP_MESSAGE_RESPONSE`, `GROUP_MESSAGE_EDITED`, `RECALL_GROUP_MESSAGE_RESPONSE`, `GROUP_MESSAGE_RECALLED`, ... | `GroupChatController` |
+| `GET_MY_GROUPS_RESPONSE`, `GROUP_UPDATED`, `GROUP_DELETED`, `GET_GROUP_MEMBERS_RESPONSE`, `GET_GROUP_HISTORY_RESPONSE`, `SEARCH_GROUP_MESSAGES_RESPONSE`, `RECEIVE_GROUP_MESSAGE`, `EDIT_GROUP_MESSAGE_RESPONSE`, `GROUP_MESSAGE_EDITED`, `RECALL_GROUP_MESSAGE_RESPONSE`, `GROUP_MESSAGE_RECALLED`, ... | `GroupChatController` |
 
 Danh sách đầy đủ action và định dạng gói xem [README gốc](../../README.md#-giao-tiếp-giao-thức-sử-dụng) và [README server](../server/README.md#-giao-thức-tcp).
 
@@ -108,15 +108,15 @@ client/
 ├── ClientMain.java                  # Điểm vào: cài FlatLaf, mở LoginFrame
 ├── MainFrame.java                   # Cửa sổ chính, luồng đọc socket, phân phối gói tin
 ├── account/                         # Module 1
-│   ├── LoginFrame.java              # Đăng nhập, mở kết nối TCP
-│   ├── RegisterFrame.java           # Đăng ký tài khoản
-│   ├── ProfileDialog.java           # Sửa họ tên, avatar
-│   └── UserListPanel.java           # Danh sách người dùng, online/offline, tin chưa đọc
+│   ├── controller/AccountController.java
+│   ├── model/LoginSession.java, UserItem.java
+│   └── view/LoginFrame.java, RegisterFrame.java, ProfileDialog.java,
+│            ChangePasswordDialog.java, UserListPanel.java
 ├── private_chat/                    # Module 2
 │   ├── controller/PrivateChatController.java
 │   ├── model/ChatMessage.java, ChatPartner.java
-│   └── view/PrivateChatPanel.java, ChatHeaderPanel.java, ChatInputPanel.java,
-│            MessageListPanel.java, MessageBubblePanel.java
+│   └── view/PrivateChatPanel.java, ChatHeaderPanel.java, MessageSearchPanel.java,
+│            ChatInputPanel.java, MessageListPanel.java, MessageBubblePanel.java
 ├── group_chat/                      # Module 3
 │   ├── controller/GroupChatController.java
 │   ├── model/GroupItem.java, MemberItem.java
