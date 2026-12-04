@@ -39,8 +39,13 @@ public class ChatInputPanel extends JPanel {
     private final JPanel editBar = new JPanel(new BorderLayout(8, 0));
     private final JLabel lblEditInfo = new JLabel();
     private final JButton btnCancelEdit = new JButton("Hủy");
+    private final JPanel replyBar = new JPanel(new BorderLayout(8, 0));
+    private final JLabel lblReplyHeader = new JLabel();
+    private final JLabel lblReplyPreview = new JLabel();
+    private final JButton btnCancelReply = new JButton("Hủy");
 
     private ChatMessage editingMessage;
+    private ChatMessage replyingMessage;
     private SendMessageListener sendListener;
     private EditMessageListener editListener;
     private SendFileListener sendFileListener;
@@ -67,6 +72,29 @@ public class ChatInputPanel extends JPanel {
         editBar.add(lblEditInfo, BorderLayout.CENTER);
         editBar.add(btnCancelEdit, BorderLayout.EAST);
         editBar.setVisible(false);
+
+        replyBar.setBackground(new Color(242, 246, 252));
+        replyBar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 3, 0, 0, new Color(0, 132, 255)),
+                BorderFactory.createEmptyBorder(4, 8, 4, 6)));
+        lblReplyHeader.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        lblReplyHeader.setForeground(new Color(0, 96, 200));
+        lblReplyPreview.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        lblReplyPreview.setForeground(new Color(80, 86, 96));
+        JPanel replyTextBox = new JPanel();
+        replyTextBox.setLayout(new BoxLayout(replyTextBox, BoxLayout.Y_AXIS));
+        replyTextBox.setOpaque(false);
+        replyTextBox.add(lblReplyHeader);
+        replyTextBox.add(lblReplyPreview);
+
+        btnCancelReply.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        btnCancelReply.setFocusPainted(false);
+        btnCancelReply.setMargin(new Insets(1, 8, 1, 8));
+        btnCancelReply.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnCancelReply.addActionListener(e -> cancelReply());
+        replyBar.add(replyTextBox, BorderLayout.CENTER);
+        replyBar.add(btnCancelReply, BorderLayout.EAST);
+        replyBar.setVisible(false);
 
         JPanel inputRow = new JPanel(new BorderLayout(8, 0));
         inputRow.setOpaque(false);
@@ -114,8 +142,12 @@ public class ChatInputPanel extends JPanel {
             public void keyPressed(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) {
                     triggerSend();
-                } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE && editingMessage != null) {
-                    cancelEdit();
+                } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+                    if (editingMessage != null) {
+                        cancelEdit();
+                    } else if (replyingMessage != null) {
+                        cancelReply();
+                    }
                 }
             }
         });
@@ -130,7 +162,13 @@ public class ChatInputPanel extends JPanel {
         inputRow.add(txtInput, BorderLayout.CENTER);
         inputRow.add(btnSend, BorderLayout.EAST);
 
-        add(editBar, BorderLayout.NORTH);
+        JPanel topBars = new JPanel();
+        topBars.setLayout(new BoxLayout(topBars, BoxLayout.Y_AXIS));
+        topBars.setOpaque(false);
+        topBars.add(editBar);
+        topBars.add(replyBar);
+
+        add(topBars, BorderLayout.NORTH);
         add(inputRow, BorderLayout.CENTER);
     }
 
@@ -210,6 +248,7 @@ public class ChatInputPanel extends JPanel {
         if (message == null || message.isRecalled()) {
             return;
         }
+        cancelReply();
         editingMessage = message;
         String preview = message.getContent();
         if (preview.length() > 60) {
@@ -251,6 +290,68 @@ public class ChatInputPanel extends JPanel {
         return editingMessage != null;
     }
 
+    public void startReply(ChatMessage message) {
+        startReply(message, null);
+    }
+
+    public void startReply(ChatMessage message, String overrideSenderName) {
+        if (message == null || message.isRecalled() || message.getId() <= 0) {
+            return;
+        }
+        cancelEdit();
+        replyingMessage = message;
+        String senderLabel;
+        if (message.isMine()) {
+            senderLabel = "chính mình";
+        } else if (overrideSenderName != null && !overrideSenderName.trim().isEmpty()) {
+            senderLabel = overrideSenderName.trim();
+        } else {
+            senderLabel = message.getSenderName();
+        }
+        lblReplyHeader.setText("↩ Đang trả lời " + senderLabel);
+        lblReplyPreview.setText(ChatMessage.formatContentPreview(message.getContent(), 75));
+        replyBar.setVisible(true);
+        txtInput.requestFocusInWindow();
+        revalidate();
+        repaint();
+    }
+
+    public void cancelReply() {
+        if (replyingMessage == null) {
+            return;
+        }
+        replyingMessage = null;
+        replyBar.setVisible(false);
+        revalidate();
+        repaint();
+    }
+
+    public void cancelReplyIfMatches(int messageId) {
+        if (replyingMessage != null && replyingMessage.getId() == messageId) {
+            cancelReply();
+        }
+    }
+
+    public void updateReplyPreviewIfMatches(int messageId, String newContent) {
+        if (replyingMessage != null && replyingMessage.getId() == messageId) {
+            lblReplyPreview.setText(ChatMessage.formatContentPreview(newContent, 75));
+            revalidate();
+            repaint();
+        }
+    }
+
+    public boolean isReplying() {
+        return replyingMessage != null;
+    }
+
+    public ChatMessage getReplyingMessage() {
+        return replyingMessage;
+    }
+
+    public int getReplyingMessageId() {
+        return replyingMessage != null ? replyingMessage.getId() : 0;
+    }
+
     public void setSendMessageListener(SendMessageListener listener) {
         this.sendListener = listener;
     }
@@ -270,6 +371,7 @@ public class ChatInputPanel extends JPanel {
     public void setInputEnabled(boolean enabled) {
         if (!enabled) {
             cancelEdit();
+            cancelReply();
         }
         txtInput.setEnabled(enabled);
         btnSend.setEnabled(enabled);

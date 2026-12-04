@@ -67,29 +67,54 @@ public class FileClientManager {
 
     // Gửi một tệp trên máy lên Server
     public boolean sendFile(PrintWriter writer, String receiver, File file, String fileType, int duration, String caption) {
+        return sendFile(writer, receiver, file, fileType, duration, caption, 0);
+    }
+
+    public boolean sendFile(PrintWriter writer, String receiver, File file, String fileType, int duration,
+                            String caption, int replyToMessageId) {
         byte[] fileBytes = readForUpload(file);
-        return fileBytes != null && sendBytes(writer, receiver, fileBytes, file.getName(), fileType, duration, caption);
+        return fileBytes != null && sendBytes(writer, receiver, fileBytes, file.getName(), fileType, duration, caption, replyToMessageId);
     }
 
     // Gửi dữ liệu đã có trong bộ nhớ, ví dụ đoạn ghi âm
     public boolean sendBytes(PrintWriter writer, String receiver, byte[] bytes, String fileName, String fileType,
                              int duration, String caption) {
+        return sendBytes(writer, receiver, bytes, fileName, fileType, duration, caption, 0);
+    }
+
+    public boolean sendBytes(PrintWriter writer, String receiver, byte[] bytes, String fileName, String fileType,
+                             int duration, String caption, int replyToMessageId) {
         JsonObject target = new JsonObject();
         target.addProperty("receiver", receiver);
+        if (replyToMessageId > 0) {
+            target.addProperty("replyToMessageId", replyToMessageId);
+        }
         return sendPacket(writer, "SEND_FILE", target, bytes, fileName, fileType, duration, caption);
     }
 
     // Gửi một tệp trên máy vào nhóm
     public boolean sendGroupFile(PrintWriter writer, int groupId, File file, String fileType) {
+        return sendGroupFile(writer, groupId, file, fileType, 0);
+    }
+
+    public boolean sendGroupFile(PrintWriter writer, int groupId, File file, String fileType, int replyToMessageId) {
         byte[] fileBytes = readForUpload(file);
-        return fileBytes != null && sendGroupBytes(writer, groupId, fileBytes, file.getName(), fileType, 0);
+        return fileBytes != null && sendGroupBytes(writer, groupId, fileBytes, file.getName(), fileType, 0, replyToMessageId);
     }
 
     // Gửi dữ liệu trong bộ nhớ (ví dụ đoạn ghi âm) vào nhóm
     public boolean sendGroupBytes(PrintWriter writer, int groupId, byte[] bytes, String fileName, String fileType,
                                   int duration) {
+        return sendGroupBytes(writer, groupId, bytes, fileName, fileType, duration, 0);
+    }
+
+    public boolean sendGroupBytes(PrintWriter writer, int groupId, byte[] bytes, String fileName, String fileType,
+                                  int duration, int replyToMessageId) {
         JsonObject target = new JsonObject();
         target.addProperty("groupId", groupId);
+        if (replyToMessageId > 0) {
+            target.addProperty("replyToMessageId", replyToMessageId);
+        }
         return sendPacket(writer, "SEND_GROUP_FILE", target, bytes, fileName, fileType, duration, "");
     }
 

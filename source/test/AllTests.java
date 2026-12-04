@@ -19,6 +19,7 @@ public class AllTests {
         MessageRecallTest.run();          // Thu hồi văn bản và tài nguyên
         MessageEditTest.run();            // Chỉnh sửa tin nhắn
         MessageSearchTest.run();          // Tìm kiếm tin nhắn
+        MessageReplyTest.run();           // Trả lời tin nhắn
 
         System.exit(TestSupport.summary());
     }

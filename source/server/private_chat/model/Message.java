@@ -9,6 +9,11 @@ public class Message {
     private boolean isRead;
     private boolean isRecalled;
     private boolean isEdited;
+    private Integer replyToMessageId;
+    private String replyToSender;
+    private String replyToSenderFullName;
+    private String replyToContent;
+    private Boolean replyToRecalled;
 
     public Message() {
     }
@@ -41,6 +46,38 @@ public class Message {
             boolean isRead, boolean isRecalled, boolean isEdited) {
         this(id, conversationId, senderUsername, content, sentAt, isRead, isRecalled);
         this.isEdited = isEdited;
+    }
+
+    public Message(int id, int conversationId, String senderUsername, String content, String sentAt,
+            boolean isRead, boolean isRecalled, boolean isEdited,
+            Integer replyToMessageId, String replyToSender, String replyToSenderFullName,
+            String replyToContent, Boolean replyToRecalled) {
+        this(id, conversationId, senderUsername, content, sentAt, isRead, isRecalled, isEdited);
+        this.replyToMessageId = replyToMessageId;
+        this.replyToSender = replyToSender;
+        this.replyToSenderFullName = replyToSenderFullName;
+        this.replyToContent = replyToContent;
+        this.replyToRecalled = replyToRecalled;
+    }
+
+    public Integer getReplyToMessageId() {
+        return replyToMessageId;
+    }
+
+    public String getReplyToSender() {
+        return replyToSender;
+    }
+
+    public String getReplyToSenderFullName() {
+        return replyToSenderFullName;
+    }
+
+    public String getReplyToContent() {
+        return replyToContent;
+    }
+
+    public Boolean getReplyToRecalled() {
+        return replyToRecalled;
     }
 
     public boolean isRecalled() {

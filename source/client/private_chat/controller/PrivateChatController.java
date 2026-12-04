@@ -97,6 +97,12 @@ public class PrivateChatController {
         });
 
         view.getMessageListPanel().setEditListener(msg -> view.getInputPanel().startEdit(msg));
+        view.getMessageListPanel().setReplyListener(msg -> {
+            ChatPartner partner = view.getHeaderPanel().getCurrentPartner();
+            String partnerName = (!msg.isMine() && partner != null) ? partner.getFullName() : null;
+            view.getInputPanel().startReply(msg, partnerName);
+        });
+        view.getMessageListPanel().setReplyClickListener(this::jumpToMessage);
 
         // Bấm "Xem tin nhắn cũ hơn"
         view.getMessageListPanel().setLoadOlderListener(this::loadOlderMessages);
@@ -119,7 +125,10 @@ public class PrivateChatController {
         view.getInputPanel().setSendFileListener((file, fileType) -> {
             String receiver = view.getCurrentPartnerUsername();
             if (receiver != null && !receiver.trim().isEmpty()) {
-                FileClientManager.getInstance().sendFile(writer, receiver, file, fileType, 0, "");
+                int replyToId = view.getInputPanel().getReplyingMessageId();
+                if (FileClientManager.getInstance().sendFile(writer, receiver, file, fileType, 0, "", replyToId)) {
+                    view.getInputPanel().cancelReply();
+                }
             }
         });
 
@@ -128,7 +137,10 @@ public class PrivateChatController {
             String receiver = view.getCurrentPartnerUsername();
             if (receiver != null && !receiver.trim().isEmpty()) {
                 String fileName = "voice_" + System.currentTimeMillis() + ".wav";
-                FileClientManager.getInstance().sendBytes(writer, receiver, wavBytes, fileName, "AUDIO", durationSeconds, "");
+                int replyToId = view.getInputPanel().getReplyingMessageId();
+                if (FileClientManager.getInstance().sendBytes(writer, receiver, wavBytes, fileName, "AUDIO", durationSeconds, "", replyToId)) {
+                    view.getInputPanel().cancelReply();
+                }
             }
         });
     }
@@ -144,6 +156,7 @@ public class PrivateChatController {
 
         // Chuyển sang khung chat
         view.getInputPanel().cancelEdit();
+        view.getInputPanel().cancelReply();
         view.showChat(partner);
         view.getMessageListPanel().clearMessages();
         chatReadListener.accept(partner.getUsername());
@@ -227,14 +240,20 @@ public class PrivateChatController {
             return;
         }
 
+        int replyToId = view.getInputPanel().getReplyingMessageId();
+
         JsonObject req = new JsonObject();
         req.addProperty("action", "SEND_PRIVATE_MESSAGE");
         JsonObject data = new JsonObject();
         data.addProperty("receiver", receiver);
         data.addProperty("content", content);
+        if (replyToId > 0) {
+            data.addProperty("replyToMessageId", replyToId);
+        }
         req.add("data", data);
 
         writer.println(gson.toJson(req));
+        view.getInputPanel().cancelReply();
     }
 
     public void editPrivateMessage(int messageId, String content) {
@@ -368,6 +387,7 @@ public class PrivateChatController {
             if (data.has("fileId")) FileClientManager.getInstance().recallFile(data.get("fileId").getAsInt());
             int messageId = data.get("messageId").getAsInt();
             view.getInputPanel().cancelEditIfMatches(messageId);
+            view.getInputPanel().cancelReplyIfMatches(messageId);
             String partner = view.getCurrentPartnerUsername();
             String sender = data.get("sender").getAsString();
             String receiver = data.get("receiver").getAsString();
@@ -389,6 +409,7 @@ public class PrivateChatController {
             if (partner != null && partner.equalsIgnoreCase(target)) {
                 int messageId = data.get("messageId").getAsInt();
                 String content = data.get("content").getAsString();
+                view.getInputPanel().updateReplyPreviewIfMatches(messageId, content);
                 view.getMessageListPanel().editMessage(messageId, content);
                 view.getSearchPanel().updateMessage(messageId, content);
             }

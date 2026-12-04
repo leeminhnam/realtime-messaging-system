@@ -71,6 +71,8 @@ public class GroupChatController {
             sendRequest("RECALL_GROUP_MESSAGE", data);
         });
         chatView.getMessageListPanel().setEditListener(msg -> chatView.getInputPanel().startEdit(msg));
+        chatView.getMessageListPanel().setReplyListener(msg -> chatView.getInputPanel().startReply(msg));
+        chatView.getMessageListPanel().setReplyClickListener(this::jumpToMessage);
 
         chatView.getInputPanel().setSendMessageListener(this::sendGroupMessage);
         chatView.getInputPanel().setEditMessageListener((msg, newContent) -> editGroupMessage(msg.getId(), newContent));
@@ -78,7 +80,10 @@ public class GroupChatController {
         chatView.getInputPanel().setSendFileListener((file, fileType) -> {
             int groupId = chatView.getCurrentGroupId();
             if (groupId != 0) {
-                FileClientManager.getInstance().sendGroupFile(writer, groupId, file, fileType);
+                int replyToId = chatView.getInputPanel().getReplyingMessageId();
+                if (FileClientManager.getInstance().sendGroupFile(writer, groupId, file, fileType, replyToId)) {
+                    chatView.getInputPanel().cancelReply();
+                }
             }
         });
 
@@ -86,7 +91,10 @@ public class GroupChatController {
             int groupId = chatView.getCurrentGroupId();
             if (groupId != 0) {
                 String fileName = "voice_" + System.currentTimeMillis() + ".wav";
-                FileClientManager.getInstance().sendGroupBytes(writer, groupId, wavBytes, fileName, "AUDIO", durationSeconds);
+                int replyToId = chatView.getInputPanel().getReplyingMessageId();
+                if (FileClientManager.getInstance().sendGroupBytes(writer, groupId, wavBytes, fileName, "AUDIO", durationSeconds, replyToId)) {
+                    chatView.getInputPanel().cancelReply();
+                }
             }
         });
     }
@@ -159,6 +167,7 @@ public class GroupChatController {
                         if (data.has("fileId")) FileClientManager.getInstance().recallFile(data.get("fileId").getAsInt());
                         int messageId = data.get("messageId").getAsInt();
                         chatView.getInputPanel().cancelEditIfMatches(messageId);
+                        chatView.getInputPanel().cancelReplyIfMatches(messageId);
                         if (chatView.getCurrentGroupId() == data.get("groupId").getAsInt()) {
                             chatView.getMessageListPanel().recallMessage(messageId);
                             chatView.getSearchPanel().removeMessage(messageId);
@@ -171,6 +180,7 @@ public class GroupChatController {
                         if (chatView.getCurrentGroupId() == data.get("groupId").getAsInt()) {
                             int messageId = data.get("messageId").getAsInt();
                             String content = data.get("content").getAsString();
+                            chatView.getInputPanel().updateReplyPreviewIfMatches(messageId, content);
                             chatView.getMessageListPanel().editMessage(messageId, content);
                             chatView.getSearchPanel().updateMessage(messageId, content);
                         }
@@ -204,6 +214,7 @@ public class GroupChatController {
             membersDialog.setVisible(false);
         }
         chatView.getInputPanel().cancelEdit();
+        chatView.getInputPanel().cancelReply();
         chatView.showGroup(group);
         chatView.getMessageListPanel().clearMessages();
         requestHistory(group.getId(), 0);
@@ -279,10 +290,15 @@ public class GroupChatController {
             showError("Tin nhắn tối đa 2000 ký tự!");
             return;
         }
+        int replyToId = chatView.getInputPanel().getReplyingMessageId();
         JsonObject data = new JsonObject();
         data.addProperty("groupId", groupId);
         data.addProperty("content", content);
+        if (replyToId > 0) {
+            data.addProperty("replyToMessageId", replyToId);
+        }
         sendRequest("SEND_GROUP_MESSAGE", data);
+        chatView.getInputPanel().cancelReply();
     }
 
     private void editGroupMessage(int messageId, String content) {

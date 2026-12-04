@@ -328,7 +328,20 @@ public class GroupChatHandler {
             return;
         }
 
-        GroupMessage saved = GroupMessageDAO.saveMessageIfMember(groupId, currentUsername, content);
+        Integer replyToMessageId = PrivateChatHandler.parseOptionalReplyId(data);
+        if (replyToMessageId != null && replyToMessageId < 0) {
+            sendResponse(writer, "SEND_GROUP_MESSAGE_RESPONSE", "FAILED", "ID tin nhắn trả lời không hợp lệ!", null);
+            return;
+        }
+        if (replyToMessageId != null) {
+            String replyError = validateGroupReply(groupId, replyToMessageId);
+            if (replyError != null) {
+                sendResponse(writer, "SEND_GROUP_MESSAGE_RESPONSE", "FAILED", replyError, null);
+                return;
+            }
+        }
+
+        GroupMessage saved = GroupMessageDAO.saveMessageIfMember(groupId, currentUsername, content, replyToMessageId);
         if (saved == null) {
             String reason = GroupDAO.getRole(groupId, currentUsername) == null
                     ? "Bạn không thuộc nhóm này!" : "Lỗi lưu tin nhắn vào CSDL!";
@@ -615,6 +628,17 @@ public class GroupChatHandler {
         return false;
     }
 
+    public static String validateGroupReply(int groupId, int replyToMessageId) {
+        GroupMessage target = GroupMessageDAO.getMessageById(replyToMessageId);
+        if (target == null || target.getGroupId() != groupId) {
+            return "Không tìm thấy tin nhắn cần trả lời trong nhóm này!";
+        }
+        if (target.isRecalled()) {
+            return "Không thể trả lời tin nhắn đã thu hồi!";
+        }
+        return null;
+    }
+
     // Đổi GroupMessage thành JSON gửi về Client
     public static JsonObject messageToJson(GroupMessage m) {
         JsonObject obj = new JsonObject();
@@ -626,6 +650,21 @@ public class GroupChatHandler {
         obj.addProperty("sentAt", m.getSentAt());
         obj.addProperty("isRecalled", m.isRecalled());
         obj.addProperty("isEdited", m.isEdited());
+        if (m.getReplyToMessageId() != null) {
+            obj.addProperty("replyToMessageId", m.getReplyToMessageId());
+            if (m.getReplyToSender() != null) {
+                obj.addProperty("replyToSender", m.getReplyToSender());
+            }
+            if (m.getReplyToSenderFullName() != null) {
+                obj.addProperty("replyToSenderFullName", m.getReplyToSenderFullName());
+            }
+            if (m.getReplyToContent() != null) {
+                obj.addProperty("replyToContent", m.getReplyToContent());
+            }
+            if (m.getReplyToRecalled() != null) {
+                obj.addProperty("replyToRecalled", m.getReplyToRecalled());
+            }
+        }
         return obj;
     }
 

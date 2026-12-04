@@ -219,6 +219,7 @@ public final class HttpApiAdapter {
             case "SEND_PRIVATE_MESSAGE":
                 stringField(data, "receiver", true);
                 stringField(data, "content", true);
+                intField(data, "replyToMessageId", false, 1);
                 break;
             case "GET_CHAT_HISTORY":
                 stringField(data, "targetUser", true);
@@ -258,6 +259,7 @@ public final class HttpApiAdapter {
             case "SEND_GROUP_MESSAGE":
                 intField(data, "groupId", true, 1);
                 stringField(data, "content", true);
+                intField(data, "replyToMessageId", false, 1);
                 break;
             case "GET_GROUP_HISTORY":
                 intField(data, "groupId", true, 1);
@@ -277,6 +279,7 @@ public final class HttpApiAdapter {
                 stringField(data, "fileType", false);
                 stringField(data, "caption", false);
                 intField(data, "duration", false, 0);
+                intField(data, "replyToMessageId", false, 1);
                 break;
             case "RECALL_PRIVATE_MESSAGE":
             case "RECALL_GROUP_MESSAGE":

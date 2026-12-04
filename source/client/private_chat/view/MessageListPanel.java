@@ -14,6 +14,8 @@ public class MessageListPanel extends JPanel {
     private final JScrollPane scrollPane;
     private Consumer<ChatMessage> recallListener = ignored -> {};
     private Consumer<ChatMessage> editListener = ignored -> {};
+    private Consumer<ChatMessage> replyListener = ignored -> {};
+    private Consumer<Integer> replyClickListener = ignored -> {};
     private final java.util.Set<Integer> recalledIds = new java.util.HashSet<>();
     private final Map<Integer, String> editedContents = new HashMap<>();
     private final Map<Integer, MessageBubblePanel> bubbles = new HashMap<>();
@@ -29,11 +31,24 @@ public class MessageListPanel extends JPanel {
         editListener = listener;
     }
 
+    public void setReplyListener(Consumer<ChatMessage> listener) {
+        replyListener = listener != null ? listener : ignored -> {};
+    }
+
+    public void setReplyClickListener(Consumer<Integer> listener) {
+        replyClickListener = listener != null ? listener : ignored -> {};
+    }
+
     public void recallMessage(int messageId) {
         recalledIds.add(messageId);
         editedContents.remove(messageId);
         MessageBubblePanel bubble = bubbles.get(messageId);
         if (bubble != null) bubble.recall();
+        for (MessageBubblePanel candidate : bubbles.values()) {
+            if (candidate.getReplyToMessageId() == messageId) {
+                candidate.markReplyTargetRecalled();
+            }
+        }
         contentPanel.revalidate();
         contentPanel.repaint();
     }
@@ -43,6 +58,11 @@ public class MessageListPanel extends JPanel {
         editedContents.put(messageId, newContent);
         MessageBubblePanel bubble = bubbles.get(messageId);
         if (bubble != null) bubble.edit(newContent);
+        for (MessageBubblePanel candidate : bubbles.values()) {
+            if (candidate.getReplyToMessageId() == messageId) {
+                candidate.updateReplyTargetContent(newContent);
+            }
+        }
         contentPanel.revalidate();
         contentPanel.repaint();
     }
@@ -53,7 +73,15 @@ public class MessageListPanel extends JPanel {
         } else if (editedContents.containsKey(msg.getId())) {
             msg.edit(editedContents.get(msg.getId()));
         }
-        MessageBubblePanel bubble = new MessageBubblePanel(msg, showSenderName, recallListener, editListener);
+        if (!msg.isRecalled() && msg.hasReply()) {
+            if (recalledIds.contains(msg.getReplyToMessageId())) {
+                msg.markReplyTargetRecalled();
+            } else if (editedContents.containsKey(msg.getReplyToMessageId())) {
+                msg.updateReplyTargetContent(editedContents.get(msg.getReplyToMessageId()));
+            }
+        }
+        MessageBubblePanel bubble = new MessageBubblePanel(
+                msg, showSenderName, recallListener, editListener, replyListener, replyClickListener);
         bubbles.put(msg.getId(), bubble);
         return bubble;
     }
