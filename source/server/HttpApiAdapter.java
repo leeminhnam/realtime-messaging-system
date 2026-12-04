@@ -35,10 +35,10 @@ public final class HttpApiAdapter {
     private static final Gson GSON = new Gson();
     private static final Set<String> ACTIONS = Set.of(
             "REGISTER", "LOGIN", "GET_USER_LIST", "UPDATE_PROFILE",
-            "SEND_PRIVATE_MESSAGE", "GET_CHAT_HISTORY", "SEARCH_PRIVATE_MESSAGES", "MARK_MESSAGES_READ",
+            "SEND_PRIVATE_MESSAGE", "GET_CHAT_HISTORY", "MARK_MESSAGES_READ",
             "CREATE_GROUP", "GET_MY_GROUPS", "GET_GROUP_MEMBERS", "ADD_GROUP_MEMBER",
             "REMOVE_GROUP_MEMBER", "TRANSFER_LEADER", "LEAVE_GROUP", "SEND_GROUP_MESSAGE",
-            "GET_GROUP_HISTORY", "SEARCH_GROUP_MESSAGES", "SEND_FILE", "DOWNLOAD_FILE",
+            "GET_GROUP_HISTORY", "SEND_FILE", "DOWNLOAD_FILE",
             "RECALL_PRIVATE_MESSAGE", "RECALL_GROUP_MESSAGE",
             "EDIT_PRIVATE_MESSAGE", "EDIT_GROUP_MESSAGE");
     private static final Set<String> EVENTS = Set.of("USER_STATUS_CHANGE", "RECEIVE_PRIVATE_MESSAGE",
@@ -226,12 +226,6 @@ public final class HttpApiAdapter {
                 intField(data, "limit", false, 1);
                 intField(data, "beforeId", false, 1);
                 break;
-            case "SEARCH_PRIVATE_MESSAGES":
-                stringField(data, "targetUser", true);
-                stringField(data, "keyword", true);
-                intField(data, "limit", false, 1);
-                intField(data, "beforeId", false, 1);
-                break;
             case "MARK_MESSAGES_READ":
                 intField(data, "conversationId", true, 1);
                 break;
@@ -263,12 +257,6 @@ public final class HttpApiAdapter {
                 break;
             case "GET_GROUP_HISTORY":
                 intField(data, "groupId", true, 1);
-                intField(data, "limit", false, 1);
-                intField(data, "beforeId", false, 1);
-                break;
-            case "SEARCH_GROUP_MESSAGES":
-                intField(data, "groupId", true, 1);
-                stringField(data, "keyword", true);
                 intField(data, "limit", false, 1);
                 intField(data, "beforeId", false, 1);
                 break;

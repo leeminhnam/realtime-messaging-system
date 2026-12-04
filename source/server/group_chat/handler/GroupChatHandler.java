@@ -38,7 +38,6 @@ public class GroupChatHandler {
                 || "DELETE_GROUP".equalsIgnoreCase(action)
                 || "SEND_GROUP_MESSAGE".equalsIgnoreCase(action)
                 || "GET_GROUP_HISTORY".equalsIgnoreCase(action)
-                || "SEARCH_GROUP_MESSAGES".equalsIgnoreCase(action)
                 || "RECALL_GROUP_MESSAGE".equalsIgnoreCase(action)
                 || "EDIT_GROUP_MESSAGE".equalsIgnoreCase(action);
     }
@@ -91,9 +90,6 @@ public class GroupChatHandler {
                 break;
             case "GET_GROUP_HISTORY":
                 handleGetHistory(data, writer, currentUsername);
-                break;
-            case "SEARCH_GROUP_MESSAGES":
-                handleSearchMessages(data, writer, currentUsername);
                 break;
             default:
                 sendResponse(writer, "ERROR", "FAILED", "Hành động chat nhóm không hợp lệ!", null);
@@ -494,64 +490,9 @@ public class GroupChatHandler {
         sendResponse(writer, "GET_GROUP_HISTORY_RESPONSE", "SUCCESS", "Tải lịch sử nhóm thành công!", resData);
     }
 
-    // Tìm kiếm tin nhắn trong nhóm
-    private static void handleSearchMessages(JsonObject data, PrintWriter writer, String currentUsername) {
-        final String response = "SEARCH_GROUP_MESSAGES_RESPONSE";
-        int groupId = readOptionalInt(data, "groupId", 0);
-        if (GroupDAO.getRole(groupId, currentUsername) == null) {
-            sendResponse(writer, response, "FAILED", "Bạn không thuộc nhóm này!", null);
-            return;
-        }
-
-        String keyword = readStringField(data, "keyword");
-        if (keyword.isEmpty()) {
-            sendResponse(writer, response, "FAILED", "Từ khóa tìm kiếm không được để trống!", null);
-            return;
-        }
-
-        int beforeId = readOptionalInt(data, "beforeId", 0);
-        int limit = readHistoryLimit(data);
-
-        List<GroupMessage> matches = GroupMessageDAO.searchMessages(groupId, keyword, beforeId, limit + 1);
-        boolean hasMore = matches.size() > limit;
-        if (hasMore) {
-            matches = matches.subList(0, limit);
-        }
-
-        JsonArray arr = new JsonArray();
-        for (GroupMessage m : matches) {
-            arr.add(messageToJson(m));
-        }
-
-        JsonObject resData = new JsonObject();
-        resData.addProperty("groupId", groupId);
-        resData.addProperty("keyword", keyword);
-        resData.addProperty("beforeId", beforeId);
-        resData.addProperty("hasMore", hasMore);
-        resData.add("messages", arr);
-        sendResponse(writer, response, "SUCCESS", "Tìm kiếm tin nhắn nhóm thành công!", resData);
-    }
-
-    private static String readStringField(JsonObject data, String name) {
-        if (data.has(name) && data.get(name).isJsonPrimitive() && data.get(name).getAsJsonPrimitive().isString()) {
-            return data.get(name).getAsString().trim();
-        }
-        return "";
-    }
-
-    private static int readOptionalInt(JsonObject data, String name, int defaultValue) {
-        if (!data.has(name) || data.get(name).isJsonNull()) {
-            return defaultValue;
-        }
-        try {
-            return data.get(name).getAsInt();
-        } catch (RuntimeException e) {
-            return defaultValue;
-        }
-    }
-
+    // SQLite hiểu LIMIT âm là không giới hạn, nên ép về khoảng 1..MAX_HISTORY_LIMIT
     private static int readHistoryLimit(JsonObject data) {
-        int limit = readOptionalInt(data, "limit", DEFAULT_HISTORY_LIMIT);
+        int limit = data.has("limit") ? data.get("limit").getAsInt() : DEFAULT_HISTORY_LIMIT;
         if (limit <= 0) {
             return DEFAULT_HISTORY_LIMIT;
         }

@@ -10,7 +10,6 @@ public class PrivateChatPanel extends JPanel {
     private final JPanel cardsPanel = new JPanel(cardLayout);
 
     private final ChatHeaderPanel headerPanel = new ChatHeaderPanel();
-    private final MessageSearchPanel searchPanel = new MessageSearchPanel();
     private final MessageListPanel messageListPanel = new MessageListPanel();
     private final ChatInputPanel inputPanel = new ChatInputPanel();
 
@@ -28,15 +27,9 @@ public class PrivateChatPanel extends JPanel {
         lblPlaceholder.setForeground(new Color(130, 130, 130));
         placeholderPanel.add(lblPlaceholder);
 
-        headerPanel.setSearchListener(searchPanel::toggle);
-
-        JPanel topPanel = new JPanel(new BorderLayout());
-        topPanel.add(headerPanel, BorderLayout.NORTH);
-        topPanel.add(searchPanel, BorderLayout.CENTER);
-
-        // Khung chat: header + tìm kiếm, danh sách tin và ô nhập
+        // Khung chat: header, danh sách tin và ô nhập
         JPanel activeChatPanel = new JPanel(new BorderLayout());
-        activeChatPanel.add(topPanel, BorderLayout.NORTH);
+        activeChatPanel.add(headerPanel, BorderLayout.NORTH);
         activeChatPanel.add(messageListPanel, BorderLayout.CENTER);
         activeChatPanel.add(inputPanel, BorderLayout.SOUTH);
 
@@ -53,12 +46,10 @@ public class PrivateChatPanel extends JPanel {
     public void showPlaceholder() {
         inputPanel.cancelEdit();
         inputPanel.cancelReply();
-        searchPanel.reset();
         cardLayout.show(cardsPanel, CARD_PLACEHOLDER);
     }
 
     public void showChat(ChatPartner partner) {
-        searchPanel.reset();
         headerPanel.setPartner(partner);
         cardLayout.show(cardsPanel, CARD_CHAT);
         inputPanel.focusInput();
@@ -66,10 +57,6 @@ public class PrivateChatPanel extends JPanel {
 
     public ChatHeaderPanel getHeaderPanel() {
         return headerPanel;
-    }
-
-    public MessageSearchPanel getSearchPanel() {
-        return searchPanel;
     }
 
     public MessageListPanel getMessageListPanel() {

@@ -19,7 +19,6 @@ import java.util.function.BooleanSupplier;
 public class PrivateChatController {
     private static final Gson gson = new Gson();
     private static final int HISTORY_PAGE_SIZE = 50;
-    private static final int SEARCH_PAGE_SIZE = 50;
     private static final int JUMP_HISTORY_LIMIT = 100;
     private static final int MAX_JUMP_LOAD_PAGES = 10;
 
@@ -107,11 +106,6 @@ public class PrivateChatController {
         // Bấm "Xem tin nhắn cũ hơn"
         view.getMessageListPanel().setLoadOlderListener(this::loadOlderMessages);
 
-        // Tìm kiếm tin nhắn trong hội thoại đang mở
-        view.getSearchPanel().setSearchListener(this::searchPrivateMessages);
-        view.getSearchPanel().setResultSelectListener(msg -> jumpToMessage(msg.getId()));
-        view.getSearchPanel().setCloseListener(this::cancelPendingJump);
-
         // Gửi tin chữ
         view.getInputPanel().setSendMessageListener(content -> {
             sendPrivateMessage(content);
@@ -185,26 +179,6 @@ public class PrivateChatController {
         JsonObject data = new JsonObject();
         data.addProperty("targetUser", targetUser);
         data.addProperty("limit", limit);
-        if (beforeId > 0) {
-            data.addProperty("beforeId", beforeId);
-        }
-        req.add("data", data);
-
-        writer.println(gson.toJson(req));
-    }
-
-    // Gửi SEARCH_PRIVATE_MESSAGES cho hội thoại đang mở
-    private void searchPrivateMessages(String keyword, int beforeId) {
-        String partner = view.getCurrentPartnerUsername();
-        if (partner == null || keyword == null || keyword.trim().isEmpty()) {
-            return;
-        }
-        JsonObject req = new JsonObject();
-        req.addProperty("action", "SEARCH_PRIVATE_MESSAGES");
-        JsonObject data = new JsonObject();
-        data.addProperty("targetUser", partner);
-        data.addProperty("keyword", keyword.trim());
-        data.addProperty("limit", SEARCH_PAGE_SIZE);
         if (beforeId > 0) {
             data.addProperty("beforeId", beforeId);
         }
@@ -314,35 +288,6 @@ public class PrivateChatController {
         });
     }
 
-    // SEARCH_PRIVATE_MESSAGES_RESPONSE
-    public void onSearchResultsReceived(JsonObject resData) {
-        if (resData == null) return;
-
-        String targetUser = resData.has("targetUser") ? resData.get("targetUser").getAsString() : "";
-        String keyword = resData.has("keyword") ? resData.get("keyword").getAsString() : "";
-        int beforeId = resData.has("beforeId") ? resData.get("beforeId").getAsInt() : 0;
-        boolean hasMore = resData.has("hasMore") && resData.get("hasMore").getAsBoolean();
-        List<ChatMessage> list = new ArrayList<>();
-        if (resData.has("messages") && resData.get("messages").isJsonArray()) {
-            for (JsonElement elem : resData.getAsJsonArray("messages")) {
-                ChatMessage msg = ChatMessage.fromJson(elem.getAsJsonObject(), currentUsername);
-                if (msg != null) {
-                    list.add(msg);
-                }
-            }
-        }
-        SwingUtilities.invokeLater(() -> {
-            String activeUser = view.getCurrentPartnerUsername();
-            if (activeUser != null && activeUser.equalsIgnoreCase(targetUser)) {
-                view.getSearchPanel().setResults(keyword, list, beforeId, hasMore);
-            }
-        });
-    }
-
-    public void onSearchFailed(String errorMessage) {
-        SwingUtilities.invokeLater(() -> view.getSearchPanel().showError(errorMessage));
-    }
-
     // Server xác nhận đã lưu thì mới hiện tin của mình lên khung chat
     public void onSendMessageSuccess(JsonObject msgData) {
         if (msgData == null) return;
@@ -394,7 +339,6 @@ public class PrivateChatController {
             String target = sender.equalsIgnoreCase(currentUsername) ? receiver : sender;
             if (partner != null && partner.equalsIgnoreCase(target)) {
                 view.getMessageListPanel().recallMessage(messageId);
-                view.getSearchPanel().removeMessage(messageId);
             }
         });
     }
@@ -411,7 +355,6 @@ public class PrivateChatController {
                 String content = data.get("content").getAsString();
                 view.getInputPanel().updateReplyPreviewIfMatches(messageId, content);
                 view.getMessageListPanel().editMessage(messageId, content);
-                view.getSearchPanel().updateMessage(messageId, content);
             }
         });
     }

@@ -301,16 +301,6 @@ public class MainFrame extends JFrame {
                             privateChatController.onChatHistoryReceived(data);
                         }
                     }
-                    // Kết quả tìm kiếm tin nhắn chat riêng
-                    else if ("SEARCH_PRIVATE_MESSAGES_RESPONSE".equalsIgnoreCase(action)) {
-                        String status = msg.has("status") ? msg.get("status").getAsString() : "";
-                        if ("SUCCESS".equalsIgnoreCase(status) && msg.has("data")) {
-                            privateChatController.onSearchResultsReceived(msg.getAsJsonObject("data"));
-                        } else {
-                            String message = msg.has("message") ? msg.get("message").getAsString() : "Tìm kiếm thất bại";
-                            privateChatController.onSearchFailed(message);
-                        }
-                    }
                     // Gói của chat nhóm thì để GroupChatController xử lý
                     else if (GroupChatController.isGroupAction(action)) {
                         groupChatController.handleServerMessage(msg);

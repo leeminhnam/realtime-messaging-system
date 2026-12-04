@@ -24,7 +24,6 @@ import java.util.List;
 public class GroupChatController {
     private static final Gson gson = new Gson();
     private static final int HISTORY_PAGE_SIZE = 50;
-    private static final int SEARCH_PAGE_SIZE = 50;
     private static final int JUMP_HISTORY_LIMIT = 100;
     private static final int MAX_JUMP_LOAD_PAGES = 10;
 
@@ -62,9 +61,6 @@ public class GroupChatController {
         chatView.setMembersListener(this::showMembersDialog);
 
         chatView.getMessageListPanel().setLoadOlderListener(this::loadOlderMessages);
-        chatView.getSearchPanel().setSearchListener(this::searchGroupMessages);
-        chatView.getSearchPanel().setResultSelectListener(msg -> jumpToMessage(msg.getId()));
-        chatView.getSearchPanel().setCloseListener(this::cancelPendingJump);
         chatView.getMessageListPanel().setRecallListener(msg -> {
             JsonObject data = new JsonObject();
             data.addProperty("messageId", msg.getId());
@@ -116,7 +112,6 @@ public class GroupChatController {
                 || "SEND_GROUP_MESSAGE_RESPONSE".equalsIgnoreCase(action)
                 || "SEND_GROUP_FILE_RESPONSE".equalsIgnoreCase(action)
                 || "GET_GROUP_HISTORY_RESPONSE".equalsIgnoreCase(action)
-                || "SEARCH_GROUP_MESSAGES_RESPONSE".equalsIgnoreCase(action)
                 || "RECEIVE_GROUP_MESSAGE".equalsIgnoreCase(action)
                 || "RECALL_GROUP_MESSAGE_RESPONSE".equalsIgnoreCase(action)
                 || "GROUP_MESSAGE_RECALLED".equalsIgnoreCase(action)
@@ -148,10 +143,6 @@ public class GroupChatController {
                 case "GET_GROUP_HISTORY_RESPONSE":
                     if (success) onHistoryReceived(data);
                     break;
-                case "SEARCH_GROUP_MESSAGES_RESPONSE":
-                    if (success && data != null) onSearchResultsReceived(data);
-                    else chatView.getSearchPanel().showError(message);
-                    break;
                 case "SEND_GROUP_MESSAGE_RESPONSE":
                 case "SEND_GROUP_FILE_RESPONSE":
                     if (success) onMessageArrived(data, false);
@@ -170,7 +161,6 @@ public class GroupChatController {
                         chatView.getInputPanel().cancelReplyIfMatches(messageId);
                         if (chatView.getCurrentGroupId() == data.get("groupId").getAsInt()) {
                             chatView.getMessageListPanel().recallMessage(messageId);
-                            chatView.getSearchPanel().removeMessage(messageId);
                         }
                     } else showError(message);
                     break;
@@ -182,7 +172,6 @@ public class GroupChatController {
                             String content = data.get("content").getAsString();
                             chatView.getInputPanel().updateReplyPreviewIfMatches(messageId, content);
                             chatView.getMessageListPanel().editMessage(messageId, content);
-                            chatView.getSearchPanel().updateMessage(messageId, content);
                         }
                     } else showError(message);
                     break;
@@ -242,22 +231,6 @@ public class GroupChatController {
             data.addProperty("beforeId", beforeId);
         }
         sendRequest("GET_GROUP_HISTORY", data);
-    }
-
-    // Gửi SEARCH_GROUP_MESSAGES cho nhóm đang mở
-    private void searchGroupMessages(String keyword, int beforeId) {
-        int groupId = chatView.getCurrentGroupId();
-        if (groupId == 0 || keyword == null || keyword.trim().isEmpty()) {
-            return;
-        }
-        JsonObject data = new JsonObject();
-        data.addProperty("groupId", groupId);
-        data.addProperty("keyword", keyword.trim());
-        data.addProperty("limit", SEARCH_PAGE_SIZE);
-        if (beforeId > 0) {
-            data.addProperty("beforeId", beforeId);
-        }
-        sendRequest("SEARCH_GROUP_MESSAGES", data);
     }
 
     private void jumpToMessage(int messageId) {
@@ -565,22 +538,6 @@ public class GroupChatController {
                 }
             }
         }
-    }
-
-    private void onSearchResultsReceived(JsonObject data) {
-        if (data.get("groupId").getAsInt() != chatView.getCurrentGroupId()) {
-            return;
-        }
-        String keyword = data.has("keyword") ? data.get("keyword").getAsString() : "";
-        int beforeId = data.has("beforeId") ? data.get("beforeId").getAsInt() : 0;
-        boolean hasMore = data.has("hasMore") && data.get("hasMore").getAsBoolean();
-        List<ChatMessage> list = new ArrayList<>();
-        if (data.has("messages") && data.get("messages").isJsonArray()) {
-            for (JsonElement elem : data.getAsJsonArray("messages")) {
-                list.add(ChatMessage.fromJson(elem.getAsJsonObject(), currentUsername));
-            }
-        }
-        chatView.getSearchPanel().setResults(keyword, list, beforeId, hasMore);
     }
 
     // Nhận tin nhắn mới

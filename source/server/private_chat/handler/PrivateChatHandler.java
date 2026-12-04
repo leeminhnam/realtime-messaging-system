@@ -24,7 +24,6 @@ public class PrivateChatHandler {
     public static boolean isPrivateChatAction(String action) {
         return "SEND_PRIVATE_MESSAGE".equalsIgnoreCase(action)
                 || "GET_CHAT_HISTORY".equalsIgnoreCase(action)
-                || "SEARCH_PRIVATE_MESSAGES".equalsIgnoreCase(action)
                 || "MARK_MESSAGES_READ".equalsIgnoreCase(action)
                 || "RECALL_PRIVATE_MESSAGE".equalsIgnoreCase(action)
                 || "EDIT_PRIVATE_MESSAGE".equalsIgnoreCase(action);
@@ -58,10 +57,6 @@ public class PrivateChatHandler {
 
             case "GET_CHAT_HISTORY":
                 handleGetChatHistory(data, writer, currentUsername);
-                break;
-
-            case "SEARCH_PRIVATE_MESSAGES":
-                handleSearchMessages(data, writer, currentUsername);
                 break;
 
             case "MARK_MESSAGES_READ":
@@ -306,64 +301,9 @@ public class PrivateChatHandler {
         sendResponse(writer, "GET_CHAT_HISTORY_RESPONSE", "SUCCESS", "Tải lịch sử chat thành công!", resData);
     }
 
-    // Tìm kiếm tin nhắn trong hội thoại
-    private static void handleSearchMessages(JsonObject data, PrintWriter writer, String currentUsername) {
-        final String response = "SEARCH_PRIVATE_MESSAGES_RESPONSE";
-        String targetUser = readStringField(data, "targetUser");
-        if (targetUser.isEmpty()) {
-            sendResponse(writer, response, "FAILED", "Thiếu thông tin người cần tìm tin nhắn!", null);
-            return;
-        }
-        String keyword = readStringField(data, "keyword");
-        if (keyword.isEmpty()) {
-            sendResponse(writer, response, "FAILED", "Từ khóa tìm kiếm không được để trống!", null);
-            return;
-        }
-
-        int beforeId = readOptionalInt(data, "beforeId", 0);
-        int limit = readHistoryLimit(data);
-
-        Conversation conv = ConversationDAO.findConversation(currentUsername, targetUser);
-        List<Message> matches = conv == null
-                ? java.util.Collections.emptyList()
-                : MessageDAO.searchMessages(conv.getId(), keyword, beforeId, limit + 1);
-
-        boolean hasMore = matches.size() > limit;
-        if (hasMore) {
-            matches = matches.subList(0, limit);
-        }
-
-        JsonObject resData = new JsonObject();
-        resData.addProperty("conversationId", conv != null ? conv.getId() : 0);
-        resData.addProperty("targetUser", targetUser);
-        resData.addProperty("keyword", keyword);
-        resData.addProperty("beforeId", beforeId);
-        resData.addProperty("hasMore", hasMore);
-        resData.add("messages", gson.toJsonTree(matches));
-
-        sendResponse(writer, response, "SUCCESS", "Tìm kiếm tin nhắn thành công!", resData);
-    }
-
-    private static String readStringField(JsonObject data, String name) {
-        if (data.has(name) && data.get(name).isJsonPrimitive() && data.get(name).getAsJsonPrimitive().isString()) {
-            return data.get(name).getAsString().trim();
-        }
-        return "";
-    }
-
-    private static int readOptionalInt(JsonObject data, String name, int defaultValue) {
-        if (!data.has(name) || data.get(name).isJsonNull()) {
-            return defaultValue;
-        }
-        try {
-            return data.get(name).getAsInt();
-        } catch (RuntimeException e) {
-            return defaultValue;
-        }
-    }
-
+    // SQLite hiểu LIMIT âm là không giới hạn, nên ép về khoảng 1..MAX_HISTORY_LIMIT
     private static int readHistoryLimit(JsonObject data) {
-        int limit = readOptionalInt(data, "limit", DEFAULT_HISTORY_LIMIT);
+        int limit = data.has("limit") ? data.get("limit").getAsInt() : DEFAULT_HISTORY_LIMIT;
         if (limit <= 0) {
             return DEFAULT_HISTORY_LIMIT;
         }

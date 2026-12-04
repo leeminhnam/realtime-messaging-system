@@ -3,7 +3,6 @@ package private_chat.dao;
 import database.DatabaseManager;
 import private_chat.model.Conversation;
 import private_chat.model.Message;
-import util.MessageSearchUtil;
 
 import java.sql.*;
 import java.util.ArrayList;
@@ -110,46 +109,6 @@ public class MessageDAO {
             }
         } catch (SQLException e) {
             System.err.println("[MessageDAO] Lỗi lấy tin nhắn theo conversationId: " + e.getMessage());
-        }
-        return list;
-    }
-
-    // Tìm tin nhắn khớp từ khóa trong hội thoại
-    public static List<Message> searchMessages(int conversationId, String keyword, int limit) {
-        return searchMessages(conversationId, keyword, 0, limit);
-    }
-
-    public static List<Message> searchMessages(int conversationId, String keyword, int beforeId, int limit) {
-        List<Message> list = new ArrayList<>();
-        String normalized = MessageSearchUtil.normalizeKeyword(keyword);
-        if (conversationId <= 0 || normalized.isEmpty() || limit <= 0) {
-            return list;
-        }
-
-        int upperId = beforeId > 0 ? beforeId : Integer.MAX_VALUE;
-        String sql = SELECT_MESSAGE
-                + "WHERE m.conversation_id = ? AND m.id < ? AND m.is_recalled = 0 "
-                + "ORDER BY m.id DESC";
-
-        try (Connection conn = DatabaseManager.getConnection();
-                PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
-            pstmt.setInt(1, conversationId);
-            pstmt.setInt(2, upperId);
-
-            try (ResultSet rs = pstmt.executeQuery()) {
-                while (rs.next()) {
-                    String content = rs.getString("content");
-                    if (MessageSearchUtil.matches(content, normalized)) {
-                        list.add(readMessage(rs));
-                        if (list.size() >= limit) {
-                            break;
-                        }
-                    }
-                }
-            }
-        } catch (SQLException e) {
-            System.err.println("[MessageDAO] Lỗi tìm kiếm tin nhắn: " + e.getMessage());
         }
         return list;
     }

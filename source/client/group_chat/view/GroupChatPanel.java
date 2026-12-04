@@ -3,7 +3,6 @@ package group_chat.view;
 import group_chat.model.GroupItem;
 import private_chat.view.ChatInputPanel;
 import private_chat.view.MessageListPanel;
-import private_chat.view.MessageSearchPanel;
 
 import javax.swing.*;
 import java.awt.*;
@@ -17,9 +16,7 @@ public class GroupChatPanel extends JPanel {
 
     private final JLabel lblName = new JLabel();
     private final JLabel lblInfo = new JLabel();
-    private final JButton btnSearch = new JButton("Tìm kiếm");
     private final JButton btnMembers = new JButton("Thành viên");
-    private final MessageSearchPanel searchPanel = new MessageSearchPanel();
     private final MessageListPanel messageListPanel = new MessageListPanel();
     private final ChatInputPanel inputPanel = new ChatInputPanel();
 
@@ -52,26 +49,15 @@ public class GroupChatPanel extends JPanel {
         infoPanel.add(Box.createVerticalStrut(2));
         infoPanel.add(lblInfo);
 
-        btnSearch.setFocusPainted(false);
-        btnSearch.addActionListener(e -> searchPanel.toggle());
         btnMembers.setFocusPainted(false);
 
-        JPanel actionsPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        actionsPanel.setOpaque(false);
-        actionsPanel.add(btnSearch);
-        actionsPanel.add(btnMembers);
-
         headerPanel.add(infoPanel, BorderLayout.CENTER);
-        headerPanel.add(actionsPanel, BorderLayout.EAST);
-
-        JPanel topPanel = new JPanel(new BorderLayout());
-        topPanel.add(headerPanel, BorderLayout.NORTH);
-        topPanel.add(searchPanel, BorderLayout.CENTER);
+        headerPanel.add(btnMembers, BorderLayout.EAST);
 
         messageListPanel.setShowSenderName(true);
 
         JPanel activeChatPanel = new JPanel(new BorderLayout());
-        activeChatPanel.add(topPanel, BorderLayout.NORTH);
+        activeChatPanel.add(headerPanel, BorderLayout.NORTH);
         activeChatPanel.add(messageListPanel, BorderLayout.CENTER);
         activeChatPanel.add(inputPanel, BorderLayout.SOUTH);
 
@@ -86,12 +72,10 @@ public class GroupChatPanel extends JPanel {
         currentGroup = null;
         inputPanel.cancelEdit();
         inputPanel.cancelReply();
-        searchPanel.reset();
         cardLayout.show(cardsPanel, CARD_PLACEHOLDER);
     }
 
     public void showGroup(GroupItem group) {
-        searchPanel.reset();
         updateGroup(group);
         cardLayout.show(cardsPanel, CARD_CHAT);
         inputPanel.focusInput();
@@ -113,10 +97,6 @@ public class GroupChatPanel extends JPanel {
 
     public int getCurrentGroupId() {
         return currentGroup != null ? currentGroup.getId() : 0;
-    }
-
-    public MessageSearchPanel getSearchPanel() {
-        return searchPanel;
     }
 
     public MessageListPanel getMessageListPanel() {
