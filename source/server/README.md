@@ -93,8 +93,8 @@ Action không hỗ trợ nhận lại `{"action":"ERROR","status":"FAILED","mess
 | Module | Action | Phản hồi |
 |--------|--------|----------|
 | Account | `REGISTER`, `LOGIN`, `UPDATE_PROFILE`, `GET_USER_LIST` | `<ACTION>_RESPONSE` |
-| Private chat | `SEND_PRIVATE_MESSAGE`, `GET_CHAT_HISTORY`, `MARK_MESSAGES_READ` | `<ACTION>_RESPONSE` |
-| Group chat | `CREATE_GROUP`, `GET_MY_GROUPS`, `GET_GROUP_MEMBERS`, `ADD_GROUP_MEMBER`, `REMOVE_GROUP_MEMBER`, `TRANSFER_LEADER`, `LEAVE_GROUP`, `DELETE_GROUP`, `SEND_GROUP_MESSAGE`, `GET_GROUP_HISTORY` | `<ACTION>_RESPONSE` |
+| Private chat | `SEND_PRIVATE_MESSAGE`, `EDIT_PRIVATE_MESSAGE`, `RECALL_PRIVATE_MESSAGE`, `GET_CHAT_HISTORY`, `MARK_MESSAGES_READ` | `<ACTION>_RESPONSE` |
+| Group chat | `CREATE_GROUP`, `GET_MY_GROUPS`, `GET_GROUP_MEMBERS`, `ADD_GROUP_MEMBER`, `REMOVE_GROUP_MEMBER`, `TRANSFER_LEADER`, `LEAVE_GROUP`, `DELETE_GROUP`, `SEND_GROUP_MESSAGE`, `EDIT_GROUP_MESSAGE`, `RECALL_GROUP_MESSAGE`, `GET_GROUP_HISTORY` | `<ACTION>_RESPONSE` |
 | File | `SEND_FILE`, `SEND_GROUP_FILE`, `DOWNLOAD_FILE` (nội dung tệp mã hóa Base64) | `<ACTION>_RESPONSE` |
 
 Các action chat 1-1, chat nhóm và `UPDATE_PROFILE` yêu cầu kết nối đã đăng nhập; server lấy người gửi từ phiên đăng nhập của socket, không tin vào username trong gói.
@@ -109,6 +109,8 @@ Các action chat 1-1, chat nhóm và `UPDATE_PROFILE` yêu cầu kết nối đ�
 | `RECEIVE_GROUP_MESSAGE` | Có tin hoặc tệp mới trong nhóm (gửi tới các thành viên online, trừ người gửi) |
 | `GROUP_UPDATED` | Nhóm được tạo, thêm/xóa thành viên, chuyển trưởng nhóm, có người rời nhóm |
 | `GROUP_DELETED` | Trưởng nhóm giải tán nhóm |
+| `PRIVATE_MESSAGE_EDITED` / `PRIVATE_MESSAGE_RECALLED` | Tin nhắn 1-1 được người gửi chỉnh sửa hoặc thu hồi |
+| `GROUP_MESSAGE_EDITED` / `GROUP_MESSAGE_RECALLED` | Tin nhắn nhóm được người gửi chỉnh sửa hoặc thu hồi |
 
 Chi tiết trường dữ liệu và ví dụ luồng xem [README gốc](../../README.md#-giao-tiếp-giao-thức-sử-dụng).
 
@@ -152,10 +154,10 @@ File SQLite: `source/server/data/messaging_app.db` (bảng được tạo bằng
 |------|----------|
 | `users` | Tài khoản: username, mật khẩu băm, họ tên, avatar, trạng thái |
 | `conversations` | Hội thoại 1-1, mỗi cặp người dùng một dòng |
-| `messages` | Tin nhắn 1-1, cờ `is_read` |
+| `messages` | Tin nhắn 1-1, cờ `is_read`, `is_recalled`, `is_edited` |
 | `chat_groups` | Nhóm chat |
 | `group_members` | Thành viên nhóm và vai trò `LEADER` / `MEMBER` |
-| `group_messages` | Tin nhắn nhóm |
+| `group_messages` | Tin nhắn nhóm, cờ `is_recalled`, `is_edited` |
 | `file_attachments` | Metadata tệp (loại `IMAGE`/`AUDIO`/`VIDEO`/`FILE`, kích thước, đường dẫn lưu, `group_id` nếu là tệp nhóm) |
 
 Nội dung tệp nằm trong `source/server/data/uploads/`. Đổi thư mục dữ liệu bằng `-Dchatnest.db.dir=<thư mục>` (bộ test dùng cách này để không đụng CSDL thật).

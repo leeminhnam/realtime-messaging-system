@@ -70,6 +70,7 @@ public class GroupChatPanel extends JPanel {
 
     public void showPlaceholder() {
         currentGroup = null;
+        inputPanel.cancelEdit();
         cardLayout.show(cardsPanel, CARD_PLACEHOLDER);
     }
 

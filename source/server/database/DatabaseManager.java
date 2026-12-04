@@ -53,6 +53,7 @@ public class DatabaseManager {
                 + "sent_at DATETIME DEFAULT CURRENT_TIMESTAMP, "
                 + "is_read INTEGER DEFAULT 0, "
                 + "is_recalled INTEGER NOT NULL DEFAULT 0, "
+                + "is_edited INTEGER NOT NULL DEFAULT 0, "
                 + "FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE"
                 + ");";
 
@@ -95,6 +96,7 @@ public class DatabaseManager {
                 + "sender_username TEXT NOT NULL COLLATE NOCASE, "
                 + "content TEXT NOT NULL, "
                 + "is_recalled INTEGER NOT NULL DEFAULT 0, "
+                + "is_edited INTEGER NOT NULL DEFAULT 0, "
                 + "sent_at DATETIME DEFAULT CURRENT_TIMESTAMP"
                 + ");";
 
@@ -140,6 +142,12 @@ public class DatabaseManager {
             }
             if (!hasColumn(stmt, "group_messages", "is_recalled")) {
                 stmt.execute("ALTER TABLE group_messages ADD COLUMN is_recalled INTEGER NOT NULL DEFAULT 0;");
+            }
+            if (!hasColumn(stmt, "messages", "is_edited")) {
+                stmt.execute("ALTER TABLE messages ADD COLUMN is_edited INTEGER NOT NULL DEFAULT 0;");
+            }
+            if (!hasColumn(stmt, "group_messages", "is_edited")) {
+                stmt.execute("ALTER TABLE group_messages ADD COLUMN is_edited INTEGER NOT NULL DEFAULT 0;");
             }
 
             // Tạo chỉ mục

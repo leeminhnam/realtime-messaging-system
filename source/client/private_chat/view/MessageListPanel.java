@@ -13,24 +13,44 @@ public class MessageListPanel extends JPanel {
     private final JPanel contentPanel = new JPanel();
     private final JScrollPane scrollPane;
     private Consumer<ChatMessage> recallListener = ignored -> {};
+    private Consumer<ChatMessage> editListener = ignored -> {};
     private final java.util.Set<Integer> recalledIds = new java.util.HashSet<>();
+    private final Map<Integer, String> editedContents = new HashMap<>();
     private final Map<Integer, MessageBubblePanel> bubbles = new HashMap<>();
 
     public void setRecallListener(Consumer<ChatMessage> listener) {
         recallListener = listener;
     }
 
+    public void setEditListener(Consumer<ChatMessage> listener) {
+        editListener = listener;
+    }
+
     public void recallMessage(int messageId) {
         recalledIds.add(messageId);
+        editedContents.remove(messageId);
         MessageBubblePanel bubble = bubbles.get(messageId);
         if (bubble != null) bubble.recall();
         contentPanel.revalidate();
         contentPanel.repaint();
     }
 
+    public void editMessage(int messageId, String newContent) {
+        if (recalledIds.contains(messageId)) return;
+        editedContents.put(messageId, newContent);
+        MessageBubblePanel bubble = bubbles.get(messageId);
+        if (bubble != null) bubble.edit(newContent);
+        contentPanel.revalidate();
+        contentPanel.repaint();
+    }
+
     private MessageBubblePanel createBubble(ChatMessage msg) {
-        if (recalledIds.contains(msg.getId())) msg.recall();
-        MessageBubblePanel bubble = new MessageBubblePanel(msg, showSenderName, recallListener);
+        if (recalledIds.contains(msg.getId())) {
+            msg.recall();
+        } else if (editedContents.containsKey(msg.getId())) {
+            msg.edit(editedContents.get(msg.getId()));
+        }
+        MessageBubblePanel bubble = new MessageBubblePanel(msg, showSenderName, recallListener, editListener);
         bubbles.put(msg.getId(), bubble);
         return bubble;
     }
@@ -155,6 +175,7 @@ public class MessageListPanel extends JPanel {
     // Xóa hết bong bóng tin nhắn, chỉ giữ lại hàng nút tải tin cũ
     public void clearMessages() {
         recalledIds.clear();
+        editedContents.clear();
         resetMessages();
     }
 

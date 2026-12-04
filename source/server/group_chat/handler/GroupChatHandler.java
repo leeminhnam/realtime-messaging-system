@@ -38,7 +38,8 @@ public class GroupChatHandler {
                 || "DELETE_GROUP".equalsIgnoreCase(action)
                 || "SEND_GROUP_MESSAGE".equalsIgnoreCase(action)
                 || "GET_GROUP_HISTORY".equalsIgnoreCase(action)
-                || "RECALL_GROUP_MESSAGE".equalsIgnoreCase(action);
+                || "RECALL_GROUP_MESSAGE".equalsIgnoreCase(action)
+                || "EDIT_GROUP_MESSAGE".equalsIgnoreCase(action);
     }
 
     public static void handleGroupChatAction(JsonObject req, PrintWriter writer, String currentUsername,
@@ -83,6 +84,9 @@ public class GroupChatHandler {
                 break;
             case "RECALL_GROUP_MESSAGE":
                 handleRecallMessage(data, writer, currentUsername, onlineClients);
+                break;
+            case "EDIT_GROUP_MESSAGE":
+                handleEditMessage(data, writer, currentUsername, onlineClients);
                 break;
             case "GET_GROUP_HISTORY":
                 handleGetHistory(data, writer, currentUsername);
@@ -387,6 +391,67 @@ public class GroupChatHandler {
         }
     }
 
+    private static void handleEditMessage(JsonObject data, PrintWriter writer, String currentUsername,
+            Map<String, PrintWriter> onlineClients) {
+        final String response = "EDIT_GROUP_MESSAGE_RESPONSE";
+        int messageId;
+        try {
+            messageId = data.has("messageId") ? data.get("messageId").getAsInt() : 0;
+        } catch (RuntimeException e) {
+            messageId = 0;
+        }
+        String content = "";
+        if (data.has("content") && data.get("content").isJsonPrimitive()
+                && data.get("content").getAsJsonPrimitive().isString()) {
+            content = data.get("content").getAsString().trim();
+        }
+        if (content.isEmpty()) {
+            sendResponse(writer, response, "FAILED", "Nội dung tin nhắn không được để trống!", null);
+            return;
+        }
+        if (content.length() > MAX_MESSAGE_LENGTH) {
+            sendResponse(writer, response, "FAILED",
+                    "Tin nhắn tối đa " + MAX_MESSAGE_LENGTH + " ký tự!", null);
+            return;
+        }
+        GroupMessage message = messageId > 0 ? GroupMessageDAO.getMessageById(messageId) : null;
+        if (message == null || !message.getSenderUsername().equalsIgnoreCase(currentUsername)
+                || GroupDAO.getRole(message.getGroupId(), currentUsername) == null) {
+            sendResponse(writer, response, "FAILED", "Không thể sửa tin nhắn này!", null);
+            return;
+        }
+        if (message.isRecalled()) {
+            sendResponse(writer, response, "FAILED", "Không thể sửa tin nhắn đã thu hồi!", null);
+            return;
+        }
+        if (FileAttachmentDAO.getFileIdByMessage(messageId, 0, message.getGroupId()) > 0) {
+            sendResponse(writer, response, "FAILED", "Chỉ có thể sửa tin nhắn văn bản!", null);
+            return;
+        }
+        if (content.equals(message.getContent())) {
+            sendResponse(writer, response, "FAILED", "Nội dung tin nhắn chưa thay đổi!", null);
+            return;
+        }
+        if (!GroupMessageDAO.editMessage(messageId, currentUsername, content)) {
+            sendResponse(writer, response, "FAILED", "Không thể cập nhật tin nhắn!", null);
+            return;
+        }
+        JsonObject result = new JsonObject();
+        result.addProperty("messageId", messageId);
+        result.addProperty("groupId", message.getGroupId());
+        result.addProperty("content", content);
+        result.addProperty("isEdited", true);
+        sendResponse(writer, response, "SUCCESS", "Đã chỉnh sửa tin nhắn!", result);
+        for (String member : getMemberUsernames(message.getGroupId())) {
+            if (!member.equalsIgnoreCase(currentUsername)) {
+                PrintWriter memberWriter = findWriter(onlineClients, member);
+                if (memberWriter != null) {
+                    sendResponse(memberWriter, "GROUP_MESSAGE_EDITED", "SUCCESS", "Đã chỉnh sửa tin nhắn!", result);
+                }
+            }
+        }
+    }
+
     // Lịch sử nhóm, có beforeId thì lấy trang tin cũ hơn tin đó
     private static void handleGetHistory(JsonObject data, PrintWriter writer, String currentUsername) {
         int groupId = data.has("groupId") ? data.get("groupId").getAsInt() : 0;
@@ -501,6 +566,7 @@ public class GroupChatHandler {
         obj.addProperty("content", m.getContent());
         obj.addProperty("sentAt", m.getSentAt());
         obj.addProperty("isRecalled", m.isRecalled());
+        obj.addProperty("isEdited", m.isEdited());
         return obj;
     }
 

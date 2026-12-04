@@ -44,7 +44,7 @@ public class MessageDAO {
 
     // Lấy tin nhắn theo id
     public static Message getMessageById(int id) {
-        String sql = "SELECT id, conversation_id, sender_username, content, sent_at, is_read, is_recalled "
+        String sql = "SELECT id, conversation_id, sender_username, content, sent_at, is_read, is_recalled, is_edited "
                 + "FROM messages WHERE id = ?";
 
         try (Connection conn = DatabaseManager.getConnection();
@@ -60,7 +60,8 @@ public class MessageDAO {
                             rs.getString("content"),
                             rs.getString("sent_at"),
                             rs.getInt("is_read") == 1,
-                            rs.getInt("is_recalled") == 1);
+                            rs.getInt("is_recalled") == 1,
+                            rs.getInt("is_edited") == 1);
                 }
             }
         } catch (SQLException e) {
@@ -80,7 +81,7 @@ public class MessageDAO {
         int upperId = beforeId > 0 ? beforeId : Integer.MAX_VALUE;
 
         String sql = "SELECT * FROM ("
-                + "  SELECT id, conversation_id, sender_username, content, sent_at, is_read, is_recalled "
+                + "  SELECT id, conversation_id, sender_username, content, sent_at, is_read, is_recalled, is_edited "
                 + "  FROM messages "
                 + "  WHERE conversation_id = ? AND id < ? "
                 + "  ORDER BY id DESC "
@@ -103,7 +104,8 @@ public class MessageDAO {
                             rs.getString("content"),
                             rs.getString("sent_at"),
                             rs.getInt("is_read") == 1,
-                            rs.getInt("is_recalled") == 1));
+                            rs.getInt("is_recalled") == 1,
+                            rs.getInt("is_edited") == 1));
                 }
             }
         } catch (SQLException e) {
@@ -132,6 +134,21 @@ public class MessageDAO {
             return pstmt.executeUpdate() == 1;
         } catch (SQLException e) {
             System.err.println("[MessageDAO] Lỗi thu hồi tin nhắn: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public static boolean editMessage(int messageId, String senderUsername, String newContent) {
+        String sql = "UPDATE messages SET content = ?, is_edited = 1 "
+                + "WHERE id = ? AND sender_username = ? AND is_recalled = 0";
+        try (Connection conn = DatabaseManager.getConnection();
+                PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, newContent);
+            pstmt.setInt(2, messageId);
+            pstmt.setString(3, senderUsername);
+            return pstmt.executeUpdate() == 1;
+        } catch (SQLException e) {
+            System.err.println("[MessageDAO] Lỗi sửa tin nhắn: " + e.getMessage());
             return false;
         }
     }

@@ -91,12 +91,18 @@ public class PrivateChatController {
             writer.println(gson.toJson(req));
         });
 
+        view.getMessageListPanel().setEditListener(msg -> view.getInputPanel().startEdit(msg));
+
         // Bấm "Xem tin nhắn cũ hơn"
         view.getMessageListPanel().setLoadOlderListener(this::loadOlderMessages);
 
         // Gửi tin chữ
         view.getInputPanel().setSendMessageListener(content -> {
             sendPrivateMessage(content);
+        });
+
+        view.getInputPanel().setEditMessageListener((msg, newContent) -> {
+            editPrivateMessage(msg.getId(), newContent);
         });
 
         // Gửi tệp (ảnh, video, tài liệu)
@@ -126,6 +132,7 @@ public class PrivateChatController {
         }
 
         // Chuyển sang khung chat
+        view.getInputPanel().cancelEdit();
         view.showChat(partner);
         view.getMessageListPanel().clearMessages();
         chatReadListener.accept(partner.getUsername());
@@ -173,6 +180,20 @@ public class PrivateChatController {
         req.add("data", data);
 
         writer.println(gson.toJson(req));
+    }
+
+    public void editPrivateMessage(int messageId, String content) {
+        if (messageId <= 0 || content.trim().isEmpty()) {
+            return;
+        }
+        JsonObject req = new JsonObject();
+        req.addProperty("action", "EDIT_PRIVATE_MESSAGE");
+        JsonObject data = new JsonObject();
+        data.addProperty("messageId", messageId);
+        data.addProperty("content", content);
+        req.add("data", data);
+        writer.println(gson.toJson(req));
+        view.getInputPanel().cancelEdit();
     }
 
     // GET_CHAT_HISTORY_RESPONSE
@@ -248,12 +269,29 @@ public class PrivateChatController {
         if (data == null) return;
         SwingUtilities.invokeLater(() -> {
             if (data.has("fileId")) FileClientManager.getInstance().recallFile(data.get("fileId").getAsInt());
+            int messageId = data.get("messageId").getAsInt();
+            view.getInputPanel().cancelEditIfMatches(messageId);
             String partner = view.getCurrentPartnerUsername();
             String sender = data.get("sender").getAsString();
             String receiver = data.get("receiver").getAsString();
             String target = sender.equalsIgnoreCase(currentUsername) ? receiver : sender;
             if (partner != null && partner.equalsIgnoreCase(target)) {
-                view.getMessageListPanel().recallMessage(data.get("messageId").getAsInt());
+                view.getMessageListPanel().recallMessage(messageId);
+            }
+        });
+    }
+
+    public void onMessageEdited(JsonObject data) {
+        if (data == null) return;
+        SwingUtilities.invokeLater(() -> {
+            String partner = view.getCurrentPartnerUsername();
+            String sender = data.get("sender").getAsString();
+            String receiver = data.get("receiver").getAsString();
+            String target = sender.equalsIgnoreCase(currentUsername) ? receiver : sender;
+            if (partner != null && partner.equalsIgnoreCase(target)) {
+                view.getMessageListPanel().editMessage(
+                        data.get("messageId").getAsInt(),
+                        data.get("content").getAsString());
             }
         });
     }

@@ -21,6 +21,7 @@ public class MessageBubblePanel extends JPanel {
     private final boolean showSender;
     private final ChatMessage message;
     private final Consumer<ChatMessage> recallListener;
+    private final Consumer<ChatMessage> editListener;
     private boolean playingAudio;
     private ImageViewerDialog imageViewer;
 
@@ -29,13 +30,19 @@ public class MessageBubblePanel extends JPanel {
     }
 
     public MessageBubblePanel(ChatMessage msg, boolean showSender) {
-        this(msg, showSender, ignored -> {});
+        this(msg, showSender, ignored -> {}, ignored -> {});
     }
 
     public MessageBubblePanel(ChatMessage msg, boolean showSender, Consumer<ChatMessage> recallListener) {
+        this(msg, showSender, recallListener, ignored -> {});
+    }
+
+    public MessageBubblePanel(ChatMessage msg, boolean showSender,
+            Consumer<ChatMessage> recallListener, Consumer<ChatMessage> editListener) {
         this.showSender = showSender;
         this.message = msg;
         this.recallListener = recallListener;
+        this.editListener = editListener;
         setOpaque(false);
         setLayout(new FlowLayout(msg.isMine() ? FlowLayout.RIGHT : FlowLayout.LEFT, 16, 4));
         render();
@@ -56,28 +63,44 @@ public class MessageBubblePanel extends JPanel {
         repaint();
     }
 
+    public void edit(String newContent) {
+        if (message.isRecalled()) return;
+        message.edit(newContent);
+        removeAll();
+        setComponentPopupMenu(null);
+        render();
+        revalidate();
+        repaint();
+    }
+
     private void render() {
         if (message.isRecalled()) {
             add(createTextBubble(message, message.isMine()));
             return;
         }
         MediaContent media = MediaContent.parse(message.getContent());
-        add(media != null && media.isMedia()
+        boolean isMedia = media != null && media.isMedia();
+        add(isMedia
                 ? createMediaBubble(message, media, message.isMine())
                 : createTextBubble(message, message.isMine()));
         if (message.isMine() && message.getId() > 0) {
             JPopupMenu menu = new JPopupMenu();
+            if (!isMedia) {
+                JMenuItem editItem = new JMenuItem("Chỉnh sửa");
+                editItem.addActionListener(e -> editListener.accept(message));
+                menu.add(editItem);
+            }
             JMenuItem recallItem = new JMenuItem("Thu hồi");
             recallItem.addActionListener(e -> recallListener.accept(message));
             menu.add(recallItem);
-            installRecallMenu(this, menu);
+            installPopupMenu(this, menu);
         }
     }
 
-    private void installRecallMenu(JComponent component, JPopupMenu menu) {
+    private void installPopupMenu(JComponent component, JPopupMenu menu) {
         component.setComponentPopupMenu(menu);
         for (Component child : component.getComponents()) {
-            if (child instanceof JComponent) installRecallMenu((JComponent) child, menu);
+            if (child instanceof JComponent) installPopupMenu((JComponent) child, menu);
         }
     }
 
@@ -110,7 +133,10 @@ public class MessageBubblePanel extends JPanel {
         lblContent.setFont(new Font("Segoe UI", Font.PLAIN, 13));
 
         String timeStr = msg.getFormattedTime();
-        JLabel lblTime = new JLabel(timeStr);
+        String metaStr = !msg.isRecalled() && msg.isEdited()
+                ? (timeStr.isEmpty() ? "đã chỉnh sửa" : timeStr + " • đã chỉnh sửa")
+                : timeStr;
+        JLabel lblTime = new JLabel(metaStr);
         lblTime.setFont(new Font("Segoe UI", Font.PLAIN, 10));
         lblTime.setForeground(timeColor);
         lblTime.setAlignmentX(isMine ? Component.RIGHT_ALIGNMENT : Component.LEFT_ALIGNMENT);
@@ -125,7 +151,7 @@ public class MessageBubblePanel extends JPanel {
         }
 
         bubbleBox.add(lblContent);
-        if (!timeStr.isEmpty()) {
+        if (!metaStr.isEmpty()) {
             bubbleBox.add(Box.createVerticalStrut(3));
             bubbleBox.add(lblTime);
         }

@@ -25,7 +25,8 @@ public class PrivateChatHandler {
         return "SEND_PRIVATE_MESSAGE".equalsIgnoreCase(action)
                 || "GET_CHAT_HISTORY".equalsIgnoreCase(action)
                 || "MARK_MESSAGES_READ".equalsIgnoreCase(action)
-                || "RECALL_PRIVATE_MESSAGE".equalsIgnoreCase(action);
+                || "RECALL_PRIVATE_MESSAGE".equalsIgnoreCase(action)
+                || "EDIT_PRIVATE_MESSAGE".equalsIgnoreCase(action);
     }
 
     // Mọi action chat riêng đều cần đăng nhập trước
@@ -48,6 +49,10 @@ public class PrivateChatHandler {
 
             case "RECALL_PRIVATE_MESSAGE":
                 handleRecallMessage(data, writer, currentUsername, onlineClients);
+                break;
+
+            case "EDIT_PRIVATE_MESSAGE":
+                handleEditMessage(data, writer, currentUsername, onlineClients);
                 break;
 
             case "GET_CHAT_HISTORY":
@@ -183,6 +188,68 @@ public class PrivateChatHandler {
         for (Map.Entry<String, PrintWriter> entry : onlineClients.entrySet()) {
             if (entry.getKey().equalsIgnoreCase(receiver)) {
                 sendResponse(entry.getValue(), "PRIVATE_MESSAGE_RECALLED", "SUCCESS", "Đã thu hồi tin nhắn!", result);
+                break;
+            }
+        }
+    }
+
+    private static void handleEditMessage(JsonObject data, PrintWriter writer, String currentUsername,
+            Map<String, PrintWriter> onlineClients) {
+        final String response = "EDIT_PRIVATE_MESSAGE_RESPONSE";
+        int messageId;
+        try {
+            messageId = data.has("messageId") ? data.get("messageId").getAsInt() : 0;
+        } catch (RuntimeException e) {
+            messageId = 0;
+        }
+        String content = "";
+        if (data.has("content") && data.get("content").isJsonPrimitive()
+                && data.get("content").getAsJsonPrimitive().isString()) {
+            content = data.get("content").getAsString().trim();
+        }
+        if (content.isEmpty()) {
+            sendResponse(writer, response, "FAILED", "Nội dung tin nhắn không được để trống!", null);
+            return;
+        }
+        Message message = messageId > 0 ? MessageDAO.getMessageById(messageId) : null;
+        if (message == null || !message.getSenderUsername().equalsIgnoreCase(currentUsername)) {
+            sendResponse(writer, response, "FAILED", "Không thể sửa tin nhắn này!", null);
+            return;
+        }
+        Conversation conversation = ConversationDAO.getConversationById(message.getConversationId());
+        if (conversation == null || (!currentUsername.equalsIgnoreCase(conversation.getUser1Username())
+                && !currentUsername.equalsIgnoreCase(conversation.getUser2Username()))) {
+            sendResponse(writer, response, "FAILED", "Không tìm thấy cuộc hội thoại!", null);
+            return;
+        }
+        if (message.isRecalled()) {
+            sendResponse(writer, response, "FAILED", "Không thể sửa tin nhắn đã thu hồi!", null);
+            return;
+        }
+        if (FileAttachmentDAO.getFileIdByMessage(messageId, message.getConversationId(), 0) > 0) {
+            sendResponse(writer, response, "FAILED", "Chỉ có thể sửa tin nhắn văn bản!", null);
+            return;
+        }
+        if (content.equals(message.getContent())) {
+            sendResponse(writer, response, "FAILED", "Nội dung tin nhắn chưa thay đổi!", null);
+            return;
+        }
+        if (!MessageDAO.editMessage(messageId, currentUsername, content)) {
+            sendResponse(writer, response, "FAILED", "Không thể cập nhật tin nhắn!", null);
+            return;
+        }
+        String receiver = conversation.getOtherUser(currentUsername);
+        JsonObject result = new JsonObject();
+        result.addProperty("messageId", messageId);
+        result.addProperty("conversationId", message.getConversationId());
+        result.addProperty("sender", message.getSenderUsername());
+        result.addProperty("receiver", receiver);
+        result.addProperty("content", content);
+        result.addProperty("isEdited", true);
+        sendResponse(writer, response, "SUCCESS", "Đã chỉnh sửa tin nhắn!", result);
+        for (Map.Entry<String, PrintWriter> entry : onlineClients.entrySet()) {
+            if (entry.getKey().equalsIgnoreCase(receiver)) {
+                sendResponse(entry.getValue(), "PRIVATE_MESSAGE_EDITED", "SUCCESS", "Đã chỉnh sửa tin nhắn!", result);
                 break;
             }
         }

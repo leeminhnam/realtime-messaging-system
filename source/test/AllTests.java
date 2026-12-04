@@ -17,6 +17,7 @@ public class AllTests {
         GroupChatModuleTest.run();        // Module 3
         FileNotificationModuleTest.run(); // Module 4
         MessageRecallTest.run();          // Thu hồi văn bản và tài nguyên
+        MessageEditTest.run();            // Chỉnh sửa tin nhắn
 
         System.exit(TestSupport.summary());
     }

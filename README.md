@@ -24,8 +24,8 @@
 
 Hệ thống bao gồm 4 module chức năng chính:
 - **Module 1: Quản lý tài khoản & Trạng thái người dùng (`account`)**: Đăng ký, đăng nhập, đăng xuất, quản lý hồ sơ cá nhân, xem danh sách người dùng và theo dõi trạng thái online/offline, thông báo tin nhắn theo thời gian thực.
-- **Module 2: Trò chuyện riêng tư (`private-chat`)**: Gửi và nhận tin nhắn riêng (1-1) trong thời gian thực, quản lý danh sách hội thoại, xem lịch sử tin nhắn và trạng thái đã đọc.
-- **Module 3: Trò chuyện nhóm (`group-chat`)**: Tạo nhóm trò chuyện (tối thiểu 3 người), thêm/xóa thành viên, phân quyền trưởng nhóm, trưởng nhóm xóa (giải tán) nhóm, nhắn tin nhóm trong thời gian thực (văn bản, ảnh, video, tài liệu, ghi âm) và lưu trữ lịch sử tin nhắn nhóm.
+- **Module 2: Trò chuyện riêng tư (`private-chat`)**: Gửi và nhận tin nhắn riêng (1-1) trong thời gian thực, chỉnh sửa tin nhắn văn bản, thu hồi tin nhắn, quản lý danh sách hội thoại, xem lịch sử tin nhắn và trạng thái đã đọc.
+- **Module 3: Trò chuyện nhóm (`group-chat`)**: Tạo nhóm trò chuyện (tối thiểu 3 người), thêm/xóa thành viên, phân quyền trưởng nhóm, trưởng nhóm xóa (giải tán) nhóm, nhắn tin nhóm trong thời gian thực (văn bản, ảnh, video, tài liệu, ghi âm), chỉnh sửa tin nhắn văn bản, thu hồi tin nhắn và lưu trữ lịch sử tin nhắn nhóm.
 - **Module 4: Truyền tải file & Thông báo (`file-notification`)**:
   - Hỗ trợ **Hình ảnh (`IMAGE`)**: Xem trước thumbnail ngay trên bong bóng chat, phóng to/thu nhỏ (Zoom Viewer), lưu ảnh về máy.
   - Hỗ trợ **Đoạn ghi âm (`AUDIO / VOICE NOTE`)**: Thu âm trực tiếp bằng microphone qua Java Sound API, phát lại âm thanh trực tiếp trong ứng dụng.
@@ -152,11 +152,13 @@ Server phân luồng gói tin theo `action` tới handler của từng module. A
 | 1 - Account | `UPDATE_PROFILE` | `fullName`, `avatar` (tùy chọn) | `UPDATE_PROFILE_RESPONSE` |
 | 1 - Account | `GET_USER_LIST` | — | `GET_USER_LIST_RESPONSE` (`users`) |
 | 2 - Private chat | `SEND_PRIVATE_MESSAGE` | người nhận, nội dung | `SEND_PRIVATE_MESSAGE_RESPONSE` + đẩy tin tới người nhận |
+| 2 - Private chat | `EDIT_PRIVATE_MESSAGE`, `RECALL_PRIVATE_MESSAGE` | `messageId`, `content` (khi sửa) | `<ACTION>_RESPONSE` + đẩy cập nhật tới người nhận |
 | 2 - Private chat | `GET_CHAT_HISTORY` | đối tác hội thoại | `GET_CHAT_HISTORY_RESPONSE` |
 | 2 - Private chat | `MARK_MESSAGES_READ` | đối tác hội thoại | Cập nhật trạng thái đã đọc |
 | 3 - Group chat | `CREATE_GROUP`, `GET_MY_GROUPS`, `GET_GROUP_MEMBERS` | thông tin nhóm | Phản hồi dạng `<ACTION>_RESPONSE` |
 | 3 - Group chat | `ADD_GROUP_MEMBER`, `REMOVE_GROUP_MEMBER`, `TRANSFER_LEADER`, `LEAVE_GROUP`, `DELETE_GROUP` | nhóm, thành viên | Phản hồi dạng `<ACTION>_RESPONSE` |
 | 3 - Group chat | `SEND_GROUP_MESSAGE`, `GET_GROUP_HISTORY` | nhóm, nội dung | Phản hồi + đẩy tin tới các thành viên online |
+| 3 - Group chat | `EDIT_GROUP_MESSAGE`, `RECALL_GROUP_MESSAGE` | `messageId`, `content` (khi sửa) | `<ACTION>_RESPONSE` + đẩy cập nhật tới các thành viên online |
 | 4 - File | `SEND_FILE` | người nhận, tên/loại/kích thước file, nội dung Base64 | `SEND_FILE_RESPONSE` |
 | 4 - File | `SEND_GROUP_FILE` | `groupId`, tên/loại/kích thước file, thời lượng ghi âm, nội dung Base64 | `SEND_GROUP_FILE_RESPONSE` + đẩy `RECEIVE_GROUP_MESSAGE` tới các thành viên online |
 | 4 - File | `DOWNLOAD_FILE` | định danh file | `DOWNLOAD_FILE_RESPONSE` |
@@ -168,6 +170,8 @@ Server phân luồng gói tin theo `action` tới handler của từng module. A
 | `USER_STATUS_CHANGE` | Có người đăng nhập / đăng xuất / mất kết nối (broadcast tới mọi client online, trừ chính người đó) | `username`, `status` (`ONLINE`/`OFFLINE`), `fullName`, `avatar` (khi ONLINE) |
 | `RECEIVE_NOTIFICATION` | Có tin nhắn hoặc file mới gửi tới người dùng | `sender`, `senderFullName`, `type`/`fileType`, `message` |
 | `GROUP_DELETED` | Trưởng nhóm xóa nhóm (gửi tới mọi thành viên online của nhóm đó) | `groupId`, `groupName`, `deletedBy` |
+| `PRIVATE_MESSAGE_EDITED` / `PRIVATE_MESSAGE_RECALLED` | Người gửi chỉnh sửa hoặc thu hồi tin nhắn 1-1 | `messageId`, `conversationId`, `sender`, `receiver`, `content`, `isEdited` (khi sửa) / `fileId` (nếu có khi thu hồi) |
+| `GROUP_MESSAGE_EDITED` / `GROUP_MESSAGE_RECALLED` | Người gửi chỉnh sửa hoặc thu hồi tin nhắn nhóm | `messageId`, `groupId`, `content`, `isEdited` (khi sửa) / `fileId` (nếu có khi thu hồi) |
 
 Ví dụ luồng đăng nhập:
 ```json
@@ -274,7 +278,7 @@ realtime-messaging-system/
 - Gợi ý kết bạn dựa trên nhóm chung
 
 **Tính năng nhắn tin & nhóm**
-- Thu hồi/chỉnh sửa tin nhắn, trả lời (reply) và thả cảm xúc (reaction)
+- Trả lời (reply) và thả cảm xúc (reaction) tin nhắn
 - Hiển thị "đang nhập..." (typing indicator) và thời điểm hoạt động gần nhất
 - Tìm kiếm tin nhắn, ghim tin nhắn, lưu trữ hội thoại
 - Thêm vai trò phó nhóm, mời vào nhóm bằng liên kết, đổi tên và ảnh đại diện nhóm

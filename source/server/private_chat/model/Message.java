@@ -8,6 +8,7 @@ public class Message {
     private String sentAt;
     private boolean isRead;
     private boolean isRecalled;
+    private boolean isEdited;
 
     public Message() {
     }
@@ -36,8 +37,18 @@ public class Message {
         this.isRecalled = isRecalled;
     }
 
+    public Message(int id, int conversationId, String senderUsername, String content, String sentAt,
+            boolean isRead, boolean isRecalled, boolean isEdited) {
+        this(id, conversationId, senderUsername, content, sentAt, isRead, isRecalled);
+        this.isEdited = isEdited;
+    }
+
     public boolean isRecalled() {
         return isRecalled;
+    }
+
+    public boolean isEdited() {
+        return isEdited;
     }
 
     public int getId() {

@@ -10,7 +10,7 @@ import java.util.List;
 public class GroupMessageDAO {
     // Câu SELECT dùng chung
     private static final String SELECT_MESSAGE = "SELECT m.id, m.group_id, m.sender_username, u.full_name, "
-            + "m.content, m.sent_at, m.is_recalled FROM group_messages m "
+            + "m.content, m.sent_at, m.is_recalled, m.is_edited FROM group_messages m "
             + "LEFT JOIN users u ON u.username = m.sender_username ";
 
     public static GroupMessage saveMessage(int groupId, String senderUsername, String content) {
@@ -126,6 +126,24 @@ public class GroupMessageDAO {
         }
     }
 
+    public static boolean editMessage(int messageId, String senderUsername, String newContent) {
+        String sql = "UPDATE group_messages SET content = ?, is_edited = 1 "
+                + "WHERE id = ? AND sender_username = ? AND is_recalled = 0 "
+                + "AND EXISTS (SELECT 1 FROM group_members gm "
+                + "WHERE gm.group_id = group_messages.group_id AND gm.username = ?)";
+        try (Connection conn = DatabaseManager.getConnection();
+                PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, newContent);
+            pstmt.setInt(2, messageId);
+            pstmt.setString(3, senderUsername);
+            pstmt.setString(4, senderUsername);
+            return pstmt.executeUpdate() == 1;
+        } catch (SQLException e) {
+            System.err.println("[GroupMessageDAO] Lỗi sửa tin nhắn: " + e.getMessage());
+            return false;
+        }
+    }
+
     // Đọc một dòng thành GroupMessage
     private static GroupMessage readMessage(ResultSet rs) throws SQLException {
         String sender = rs.getString("sender_username");
@@ -137,6 +155,7 @@ public class GroupMessageDAO {
                 fullName != null ? fullName : sender,
                 rs.getString("content"),
                 rs.getString("sent_at"),
-                rs.getInt("is_recalled") == 1);
+                rs.getInt("is_recalled") == 1,
+                rs.getInt("is_edited") == 1);
     }
 }

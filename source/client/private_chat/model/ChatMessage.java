@@ -13,6 +13,7 @@ public class ChatMessage {
     private boolean isMine;
     private boolean isRead;
     private boolean isRecalled;
+    private boolean isEdited;
 
     public ChatMessage() {
     }
@@ -63,6 +64,8 @@ public class ChatMessage {
         ChatMessage msg = new ChatMessage(id, convId, sender, receiver, content, sentAt, isMine, isRead);
         msg.isRecalled = json.has("isRecalled") && !json.get("isRecalled").isJsonNull()
                 && json.get("isRecalled").getAsBoolean();
+        msg.isEdited = json.has("isEdited") && !json.get("isEdited").isJsonNull()
+                && json.get("isEdited").getAsBoolean();
         // Họ tên người gửi, chỉ tin nhắn nhóm mới có
         if (json.has("senderFullName") && !json.get("senderFullName").isJsonNull()) {
             msg.senderName = json.get("senderFullName").getAsString();
@@ -178,7 +181,17 @@ public class ChatMessage {
 
     public void recall() {
         isRecalled = true;
+        isEdited = false;
         content = "";
+    }
+
+    public boolean isEdited() {
+        return isEdited;
+    }
+
+    public void edit(String newContent) {
+        content = newContent;
+        isEdited = true;
     }
 
     public boolean isRead() {

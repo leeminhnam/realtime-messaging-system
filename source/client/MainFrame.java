@@ -225,6 +225,16 @@ public class MainFrame extends JFrame {
                             SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, message, "Lỗi", JOptionPane.ERROR_MESSAGE));
                         }
                     }
+                    else if ("EDIT_PRIVATE_MESSAGE_RESPONSE".equalsIgnoreCase(action)
+                            || "PRIVATE_MESSAGE_EDITED".equalsIgnoreCase(action)) {
+                        boolean success = msg.has("status") && "SUCCESS".equalsIgnoreCase(msg.get("status").getAsString());
+                        if (success && msg.has("data")) {
+                            privateChatController.onMessageEdited(msg.getAsJsonObject("data"));
+                        } else {
+                            String message = msg.has("message") ? msg.get("message").getAsString() : "Không thể sửa tin nhắn";
+                            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, message, "Lỗi", JOptionPane.ERROR_MESSAGE));
+                        }
+                    }
                     // Phản hồi khi gửi tin chữ
                     else if ("SEND_PRIVATE_MESSAGE_RESPONSE".equalsIgnoreCase(action)) {
                         String status = msg.has("status") ? msg.get("status").getAsString() : "";

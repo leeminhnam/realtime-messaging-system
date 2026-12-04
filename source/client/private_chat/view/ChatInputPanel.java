@@ -1,6 +1,7 @@
 package private_chat.view;
 
 import file_notification.audio.VoiceRecordDialog;
+import private_chat.model.ChatMessage;
 
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -17,6 +18,11 @@ public class ChatInputPanel extends JPanel {
     }
 
     @FunctionalInterface
+    public interface EditMessageListener {
+        void onEditMessage(ChatMessage message, String newContent);
+    }
+
+    @FunctionalInterface
     public interface SendFileListener {
         void onSendFile(File file, String fileType);
     }
@@ -30,17 +36,40 @@ public class ChatInputPanel extends JPanel {
     private final JButton btnSend = new JButton("Gửi");
     private final JButton btnAttach = new JButton("📎");
     private final JButton btnVoice = new JButton("🎙️");
+    private final JPanel editBar = new JPanel(new BorderLayout(8, 0));
+    private final JLabel lblEditInfo = new JLabel();
+    private final JButton btnCancelEdit = new JButton("Hủy");
 
+    private ChatMessage editingMessage;
     private SendMessageListener sendListener;
+    private EditMessageListener editListener;
     private SendFileListener sendFileListener;
     private SendVoiceListener sendVoiceListener;
 
     public ChatInputPanel() {
-        setLayout(new BorderLayout(8, 0));
+        setLayout(new BorderLayout(0, 6));
         setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(225, 228, 232)),
                 BorderFactory.createEmptyBorder(10, 14, 10, 14)));
         setBackground(Color.WHITE);
+
+        editBar.setBackground(new Color(235, 245, 255));
+        editBar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 3, 0, 0, new Color(0, 132, 255)),
+                BorderFactory.createEmptyBorder(4, 8, 4, 6)));
+        lblEditInfo.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        lblEditInfo.setForeground(new Color(40, 80, 140));
+        btnCancelEdit.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        btnCancelEdit.setFocusPainted(false);
+        btnCancelEdit.setMargin(new Insets(1, 8, 1, 8));
+        btnCancelEdit.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnCancelEdit.addActionListener(e -> cancelEdit());
+        editBar.add(lblEditInfo, BorderLayout.CENTER);
+        editBar.add(btnCancelEdit, BorderLayout.EAST);
+        editBar.setVisible(false);
+
+        JPanel inputRow = new JPanel(new BorderLayout(8, 0));
+        inputRow.setOpaque(false);
 
         // Nút đính kèm và nút ghi âm
         JPanel leftActionPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
@@ -85,6 +114,8 @@ public class ChatInputPanel extends JPanel {
             public void keyPressed(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) {
                     triggerSend();
+                } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE && editingMessage != null) {
+                    cancelEdit();
                 }
             }
         });
@@ -95,9 +126,12 @@ public class ChatInputPanel extends JPanel {
         // Nút ghi âm
         btnVoice.addActionListener(e -> openVoiceRecordDialog());
 
-        add(leftActionPanel, BorderLayout.WEST);
-        add(txtInput, BorderLayout.CENTER);
-        add(btnSend, BorderLayout.EAST);
+        inputRow.add(leftActionPanel, BorderLayout.WEST);
+        inputRow.add(txtInput, BorderLayout.CENTER);
+        inputRow.add(btnSend, BorderLayout.EAST);
+
+        add(editBar, BorderLayout.NORTH);
+        add(inputRow, BorderLayout.CENTER);
     }
 
     private void showAttachMenu(Component invoker) {
@@ -150,6 +184,19 @@ public class ChatInputPanel extends JPanel {
 
     private void triggerSend() {
         String text = txtInput.getText().trim();
+        if (editingMessage != null) {
+            if (text.isEmpty()) {
+                return;
+            }
+            if (text.equals(editingMessage.getContent())) {
+                cancelEdit();
+                return;
+            }
+            if (editListener != null) {
+                editListener.onEditMessage(editingMessage, text);
+            }
+            return;
+        }
         if (!text.isEmpty()) {
             if (sendListener != null) {
                 sendListener.onSendMessage(text);
@@ -159,8 +206,57 @@ public class ChatInputPanel extends JPanel {
         }
     }
 
+    public void startEdit(ChatMessage message) {
+        if (message == null || message.isRecalled()) {
+            return;
+        }
+        editingMessage = message;
+        String preview = message.getContent();
+        if (preview.length() > 60) {
+            preview = preview.substring(0, 60) + "...";
+        }
+        lblEditInfo.setText("Đang chỉnh sửa: " + preview);
+        editBar.setVisible(true);
+        txtInput.setText(message.getContent());
+        txtInput.selectAll();
+        txtInput.requestFocusInWindow();
+        btnSend.setText("Lưu");
+        btnAttach.setEnabled(false);
+        btnVoice.setEnabled(false);
+        revalidate();
+        repaint();
+    }
+
+    public void cancelEdit() {
+        if (editingMessage == null) {
+            return;
+        }
+        editingMessage = null;
+        editBar.setVisible(false);
+        txtInput.setText("");
+        btnSend.setText("Gửi");
+        btnAttach.setEnabled(txtInput.isEnabled());
+        btnVoice.setEnabled(txtInput.isEnabled());
+        revalidate();
+        repaint();
+    }
+
+    public void cancelEditIfMatches(int messageId) {
+        if (editingMessage != null && editingMessage.getId() == messageId) {
+            cancelEdit();
+        }
+    }
+
+    public boolean isEditing() {
+        return editingMessage != null;
+    }
+
     public void setSendMessageListener(SendMessageListener listener) {
         this.sendListener = listener;
+    }
+
+    public void setEditMessageListener(EditMessageListener listener) {
+        this.editListener = listener;
     }
 
     public void setSendFileListener(SendFileListener listener) {
@@ -172,10 +268,13 @@ public class ChatInputPanel extends JPanel {
     }
 
     public void setInputEnabled(boolean enabled) {
+        if (!enabled) {
+            cancelEdit();
+        }
         txtInput.setEnabled(enabled);
         btnSend.setEnabled(enabled);
-        btnAttach.setEnabled(enabled);
-        btnVoice.setEnabled(enabled);
+        btnAttach.setEnabled(enabled && editingMessage == null);
+        btnVoice.setEnabled(enabled && editingMessage == null);
     }
 
     public void focusInput() {

@@ -62,8 +62,10 @@ public class GroupChatController {
             data.addProperty("messageId", msg.getId());
             sendRequest("RECALL_GROUP_MESSAGE", data);
         });
+        chatView.getMessageListPanel().setEditListener(msg -> chatView.getInputPanel().startEdit(msg));
 
         chatView.getInputPanel().setSendMessageListener(this::sendGroupMessage);
+        chatView.getInputPanel().setEditMessageListener((msg, newContent) -> editGroupMessage(msg.getId(), newContent));
 
         chatView.getInputPanel().setSendFileListener((file, fileType) -> {
             int groupId = chatView.getCurrentGroupId();
@@ -101,6 +103,8 @@ public class GroupChatController {
                 || "RECEIVE_GROUP_MESSAGE".equalsIgnoreCase(action)
                 || "RECALL_GROUP_MESSAGE_RESPONSE".equalsIgnoreCase(action)
                 || "GROUP_MESSAGE_RECALLED".equalsIgnoreCase(action)
+                || "EDIT_GROUP_MESSAGE_RESPONSE".equalsIgnoreCase(action)
+                || "GROUP_MESSAGE_EDITED".equalsIgnoreCase(action)
                 || "GROUP_UPDATED".equalsIgnoreCase(action);
     }
 
@@ -140,8 +144,20 @@ public class GroupChatController {
                 case "GROUP_MESSAGE_RECALLED":
                     if (success && data != null) {
                         if (data.has("fileId")) FileClientManager.getInstance().recallFile(data.get("fileId").getAsInt());
+                        int messageId = data.get("messageId").getAsInt();
+                        chatView.getInputPanel().cancelEditIfMatches(messageId);
                         if (chatView.getCurrentGroupId() == data.get("groupId").getAsInt()) {
-                            chatView.getMessageListPanel().recallMessage(data.get("messageId").getAsInt());
+                            chatView.getMessageListPanel().recallMessage(messageId);
+                        }
+                    } else showError(message);
+                    break;
+                case "EDIT_GROUP_MESSAGE_RESPONSE":
+                case "GROUP_MESSAGE_EDITED":
+                    if (success && data != null) {
+                        if (chatView.getCurrentGroupId() == data.get("groupId").getAsInt()) {
+                            chatView.getMessageListPanel().editMessage(
+                                    data.get("messageId").getAsInt(),
+                                    data.get("content").getAsString());
                         }
                     } else showError(message);
                     break;
@@ -171,6 +187,7 @@ public class GroupChatController {
         if (membersDialog != null) {
             membersDialog.setVisible(false);
         }
+        chatView.getInputPanel().cancelEdit();
         chatView.showGroup(group);
         chatView.getMessageListPanel().clearMessages();
         requestHistory(group.getId(), 0);
@@ -210,6 +227,21 @@ public class GroupChatController {
         data.addProperty("groupId", groupId);
         data.addProperty("content", content);
         sendRequest("SEND_GROUP_MESSAGE", data);
+    }
+
+    private void editGroupMessage(int messageId, String content) {
+        if (messageId <= 0 || content.trim().isEmpty()) {
+            return;
+        }
+        if (content.trim().length() > 2000) {
+            showError("Tin nhắn tối đa 2000 ký tự!");
+            return;
+        }
+        JsonObject data = new JsonObject();
+        data.addProperty("messageId", messageId);
+        data.addProperty("content", content);
+        sendRequest("EDIT_GROUP_MESSAGE", data);
+        chatView.getInputPanel().cancelEdit();
     }
 
     private void requestMembers(int groupId) {

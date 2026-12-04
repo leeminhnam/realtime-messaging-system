@@ -71,8 +71,8 @@ Máy chạy server cần mở cổng 8888 trên tường lửa.
 2. **Cửa sổ chính** (`MainFrame`):
    - Thanh bên có hai tab **Người dùng** và **Nhóm**. Tab Người dùng hiện trạng thái online/offline và số tin chưa đọc của từng người.
    - Góc trên có nút **Hồ sơ cá nhân** (đổi họ tên, avatar) và **Đăng xuất**.
-3. **Chat 1-1**: chọn một người trong danh sách, gõ tin và gửi. Tin nhắn hiện dạng bong bóng, có dấu phân cách theo ngày và trạng thái đã đọc.
-4. **Chat nhóm**: ở tab Nhóm, tạo nhóm mới (chọn ít nhất 2 người khác). Trưởng nhóm thêm/xóa thành viên, chuyển quyền hoặc giải tán nhóm trong hộp thoại **Thành viên**. Thành viên thường có thể rời nhóm.
+3. **Chat 1-1**: chọn một người trong danh sách, gõ tin và gửi. Tin nhắn hiện dạng bong bóng, có dấu phân cách theo ngày, trạng thái đã đọc; bấm chuột phải vào tin nhắn của mình để chỉnh sửa (tin văn bản) hoặc thu hồi.
+4. **Chat nhóm**: ở tab Nhóm, tạo nhóm mới (chọn ít nhất 2 người khác). Trưởng nhóm thêm/xóa thành viên, chuyển quyền hoặc giải tán nhóm trong hộp thoại **Thành viên**. Thành viên thường có thể rời nhóm; hỗ trợ chỉnh sửa tin nhắn văn bản và thu hồi tin nhắn của mình.
 5. **Gửi tệp** (cả chat 1-1 và nhóm):
    - Nút đính kèm: chọn ảnh, video hoặc tài liệu (tối đa **20 MB**).
    - Nút micro: thu âm rồi gửi tin nhắn thoại.
@@ -91,10 +91,10 @@ Máy chạy server cần mở cổng 8888 trên tường lửa.
 |---------------|-----------|
 | `USER_STATUS_CHANGE` | `UserListPanel` + `PrivateChatController` (cập nhật trạng thái đối tác) |
 | `UPDATE_PROFILE_RESPONSE` | `MainFrame` (cập nhật tên, avatar ở header) |
-| `RECEIVE_PRIVATE_MESSAGE`, `GET_CHAT_HISTORY_RESPONSE`, `SEND_PRIVATE_MESSAGE_RESPONSE`, `SEND_FILE_RESPONSE` | `PrivateChatController` |
+| `RECEIVE_PRIVATE_MESSAGE`, `GET_CHAT_HISTORY_RESPONSE`, `SEND_PRIVATE_MESSAGE_RESPONSE`, `EDIT_PRIVATE_MESSAGE_RESPONSE`, `PRIVATE_MESSAGE_EDITED`, `RECALL_PRIVATE_MESSAGE_RESPONSE`, `PRIVATE_MESSAGE_RECALLED`, `SEND_FILE_RESPONSE` | `PrivateChatController` |
 | `DOWNLOAD_FILE_RESPONSE` | `FileClientManager` |
 | `RECEIVE_NOTIFICATION` | `NotificationToast` |
-| `GET_MY_GROUPS_RESPONSE`, `GROUP_UPDATED`, `GROUP_DELETED`, `GET_GROUP_MEMBERS_RESPONSE`, `GET_GROUP_HISTORY_RESPONSE`, `RECEIVE_GROUP_MESSAGE`, ... | `GroupChatController` |
+| `GET_MY_GROUPS_RESPONSE`, `GROUP_UPDATED`, `GROUP_DELETED`, `GET_GROUP_MEMBERS_RESPONSE`, `GET_GROUP_HISTORY_RESPONSE`, `RECEIVE_GROUP_MESSAGE`, `EDIT_GROUP_MESSAGE_RESPONSE`, `GROUP_MESSAGE_EDITED`, `RECALL_GROUP_MESSAGE_RESPONSE`, `GROUP_MESSAGE_RECALLED`, ... | `GroupChatController` |
 
 Danh sách đầy đủ action và định dạng gói xem [README gốc](../../README.md#-giao-tiếp-giao-thức-sử-dụng) và [README server](../server/README.md#-giao-thức-tcp).
 
