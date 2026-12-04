@@ -23,6 +23,7 @@ public class MessageBubblePanel extends JPanel {
     private final Consumer<ChatMessage> recallListener;
     private final Consumer<ChatMessage> editListener;
     private boolean playingAudio;
+    private boolean highlighted;
     private ImageViewerDialog imageViewer;
 
     public MessageBubblePanel(ChatMessage msg) {
@@ -50,6 +51,25 @@ public class MessageBubblePanel extends JPanel {
 
     public int getMessageId() {
         return message.getId();
+    }
+
+    public void setHighlighted(boolean highlighted) {
+        if (this.highlighted != highlighted) {
+            this.highlighted = highlighted;
+            repaint();
+        }
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        if (highlighted) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(new Color(255, 243, 196));
+            g2.fillRoundRect(4, 0, Math.max(0, getWidth() - 8), getHeight(), 12, 12);
+            g2.dispose();
+        }
+        super.paintComponent(g);
     }
 
     public void recall() {

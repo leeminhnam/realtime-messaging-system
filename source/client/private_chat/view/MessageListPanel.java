@@ -17,6 +17,9 @@ public class MessageListPanel extends JPanel {
     private final java.util.Set<Integer> recalledIds = new java.util.HashSet<>();
     private final Map<Integer, String> editedContents = new HashMap<>();
     private final Map<Integer, MessageBubblePanel> bubbles = new HashMap<>();
+    private MessageBubblePanel highlightedBubble;
+    private Timer highlightTimer;
+    private boolean hasMoreMessages = false;
 
     public void setRecallListener(Consumer<ChatMessage> listener) {
         recallListener = listener;
@@ -180,6 +183,7 @@ public class MessageListPanel extends JPanel {
     }
 
     private void resetMessages() {
+        clearHighlight();
         bubbles.clear();
         contentPanel.removeAll();
         contentPanel.add(loadOlderRow);
@@ -193,9 +197,53 @@ public class MessageListPanel extends JPanel {
 
     // Hiện hoặc ẩn nút tải tin cũ, đồng thời đưa nút về trạng thái bấm được
     private void setHasMore(boolean hasMore) {
+        hasMoreMessages = hasMore;
         loadOlderRow.setVisible(hasMore);
         btnLoadOlder.setEnabled(true);
         btnLoadOlder.setText("Xem tin nhắn cũ hơn");
+    }
+
+    public boolean hasMoreMessages() {
+        return hasMoreMessages;
+    }
+
+    public boolean containsMessage(int messageId) {
+        return bubbles.containsKey(messageId);
+    }
+
+    // Cuộn tới tin nhắn theo ID và làm nổi bật tạm thời; trả về false nếu tin chưa được tải vào danh sách
+    public boolean scrollToMessage(int messageId) {
+        MessageBubblePanel bubble = bubbles.get(messageId);
+        if (bubble == null) {
+            return false;
+        }
+        clearHighlight();
+        highlightedBubble = bubble;
+        bubble.setHighlighted(true);
+
+        SwingUtilities.invokeLater(() -> {
+            Rectangle bounds = bubble.getBounds();
+            JViewport viewport = scrollPane.getViewport();
+            int targetY = Math.max(0, bounds.y - Math.max(0, (viewport.getHeight() - bounds.height) / 2));
+            JScrollBar vertical = scrollPane.getVerticalScrollBar();
+            vertical.setValue(Math.min(targetY, vertical.getMaximum()));
+        });
+
+        highlightTimer = new Timer(1800, e -> clearHighlight());
+        highlightTimer.setRepeats(false);
+        highlightTimer.start();
+        return true;
+    }
+
+    private void clearHighlight() {
+        if (highlightTimer != null) {
+            highlightTimer.stop();
+            highlightTimer = null;
+        }
+        if (highlightedBubble != null) {
+            highlightedBubble.setHighlighted(false);
+            highlightedBubble = null;
+        }
     }
 
     // Sang ngày khác so với tin trước thì chèn vạch ngăn ghi ngày, rồi mới thêm bong bóng

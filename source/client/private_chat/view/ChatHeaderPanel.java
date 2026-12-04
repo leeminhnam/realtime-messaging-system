@@ -9,6 +9,7 @@ public class ChatHeaderPanel extends JPanel {
     private final JLabel lblFullName = new JLabel();
     private final JLabel lblStatus = new JLabel();
     private final JLabel lblAvatar = new JLabel();
+    private final JButton btnSearch = new JButton("Tìm kiếm");
     private ChatPartner currentPartner;
 
     public ChatHeaderPanel() {
@@ -40,8 +41,17 @@ public class ChatHeaderPanel extends JPanel {
         infoPanel.add(Box.createVerticalStrut(2));
         infoPanel.add(lblStatus);
 
+        btnSearch.setFocusPainted(false);
+
         add(lblAvatar, BorderLayout.WEST);
         add(infoPanel, BorderLayout.CENTER);
+        add(btnSearch, BorderLayout.EAST);
+    }
+
+    public void setSearchListener(Runnable listener) {
+        btnSearch.addActionListener(e -> {
+            if (listener != null) listener.run();
+        });
     }
 
     // Cập nhật thông tin người đang chat khi chọn từ danh sách

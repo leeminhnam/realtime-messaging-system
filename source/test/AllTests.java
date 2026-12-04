@@ -18,6 +18,7 @@ public class AllTests {
         FileNotificationModuleTest.run(); // Module 4
         MessageRecallTest.run();          // Thu hồi văn bản và tài nguyên
         MessageEditTest.run();            // Chỉnh sửa tin nhắn
+        MessageSearchTest.run();          // Tìm kiếm tin nhắn
 
         System.exit(TestSupport.summary());
     }

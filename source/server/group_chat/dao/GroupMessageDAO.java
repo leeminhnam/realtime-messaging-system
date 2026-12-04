@@ -2,6 +2,7 @@ package group_chat.dao;
 
 import database.DatabaseManager;
 import group_chat.model.GroupMessage;
+import util.MessageSearchUtil;
 
 import java.sql.*;
 import java.util.ArrayList;
@@ -80,12 +81,11 @@ public class GroupMessageDAO {
         return null;
     }
 
-    // Lấy N tin mới nhất của nhóm, trả về theo thứ tự cũ đến mới
     public static List<GroupMessage> getHistory(int groupId, int limit) {
         return getHistory(groupId, 0, limit);
     }
 
-    // Lấy N tin ngay trước tin beforeId (beforeId <= 0 là lấy tin mới nhất), trả về theo thứ tự cũ đến mới
+    // Lấy N tin nhắn
     public static List<GroupMessage> getHistory(int groupId, int beforeId, int limit) {
         List<GroupMessage> list = new ArrayList<>();
         int upperId = beforeId > 0 ? beforeId : Integer.MAX_VALUE;
@@ -105,6 +105,43 @@ public class GroupMessageDAO {
             }
         } catch (SQLException e) {
             System.err.println("[GroupMessageDAO] Lỗi lấy lịch sử nhóm: " + e.getMessage());
+        }
+        return list;
+    }
+
+    // Tìm tin nhắn khớp từ khóa trong nhóm
+    public static List<GroupMessage> searchMessages(int groupId, String keyword, int limit) {
+        return searchMessages(groupId, keyword, 0, limit);
+    }
+
+    public static List<GroupMessage> searchMessages(int groupId, String keyword, int beforeId, int limit) {
+        List<GroupMessage> list = new ArrayList<>();
+        String normalized = MessageSearchUtil.normalizeKeyword(keyword);
+        if (groupId <= 0 || normalized.isEmpty() || limit <= 0) {
+            return list;
+        }
+
+        int upperId = beforeId > 0 ? beforeId : Integer.MAX_VALUE;
+        String sql = SELECT_MESSAGE
+                + "WHERE m.group_id = ? AND m.id < ? AND m.is_recalled = 0 ORDER BY m.id DESC";
+
+        try (Connection conn = DatabaseManager.getConnection();
+                PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setInt(1, groupId);
+            pstmt.setInt(2, upperId);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    if (MessageSearchUtil.matches(rs.getString("content"), normalized)) {
+                        list.add(readMessage(rs));
+                        if (list.size() >= limit) {
+                            break;
+                        }
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("[GroupMessageDAO] Lỗi tìm kiếm tin nhắn nhóm: " + e.getMessage());
         }
         return list;
     }

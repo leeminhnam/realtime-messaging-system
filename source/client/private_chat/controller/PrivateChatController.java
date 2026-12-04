@@ -19,6 +19,9 @@ import java.util.function.BooleanSupplier;
 public class PrivateChatController {
     private static final Gson gson = new Gson();
     private static final int HISTORY_PAGE_SIZE = 50;
+    private static final int SEARCH_PAGE_SIZE = 50;
+    private static final int JUMP_HISTORY_LIMIT = 100;
+    private static final int MAX_JUMP_LOAD_PAGES = 10;
 
     private final PrivateChatPanel view;
     private final PrintWriter writer;
@@ -27,6 +30,8 @@ public class PrivateChatController {
     private Consumer<String> chatReadListener = username -> {};
     private boolean chatVisible = true;
     private BooleanSupplier windowActive = () -> true;
+    private int pendingJumpMessageId = 0;
+    private int remainingJumpPages = 0;
 
     public void setWindowActiveSupplier(BooleanSupplier supplier) {
         windowActive = supplier;
@@ -96,6 +101,11 @@ public class PrivateChatController {
         // Bấm "Xem tin nhắn cũ hơn"
         view.getMessageListPanel().setLoadOlderListener(this::loadOlderMessages);
 
+        // Tìm kiếm tin nhắn trong hội thoại đang mở
+        view.getSearchPanel().setSearchListener(this::searchPrivateMessages);
+        view.getSearchPanel().setResultSelectListener(msg -> jumpToMessage(msg.getId()));
+        view.getSearchPanel().setCloseListener(this::cancelPendingJump);
+
         // Gửi tin chữ
         view.getInputPanel().setSendMessageListener(content -> {
             sendPrivateMessage(content);
@@ -126,6 +136,7 @@ public class PrivateChatController {
     // Mở hội thoại với người được chọn trong danh bạ
     public void openChatWith(ChatPartner partner) {
         activeConversationId = 0;
+        cancelPendingJump();
         if (partner == null) {
             view.showPlaceholder();
             return;
@@ -146,23 +157,67 @@ public class PrivateChatController {
         String partner = view.getCurrentPartnerUsername();
         int oldestId = view.getMessageListPanel().getOldestMessageId();
         if (partner != null && oldestId > 0) {
-            requestHistory(partner, oldestId);
+            requestHistory(partner, oldestId, HISTORY_PAGE_SIZE);
         }
     }
 
     // Gửi GET_CHAT_HISTORY, beforeId = 0 là lấy trang mới nhất
     private void requestHistory(String targetUser, int beforeId) {
+        requestHistory(targetUser, beforeId, HISTORY_PAGE_SIZE);
+    }
+
+    private void requestHistory(String targetUser, int beforeId, int limit) {
         JsonObject req = new JsonObject();
         req.addProperty("action", "GET_CHAT_HISTORY");
         JsonObject data = new JsonObject();
         data.addProperty("targetUser", targetUser);
-        data.addProperty("limit", HISTORY_PAGE_SIZE);
+        data.addProperty("limit", limit);
         if (beforeId > 0) {
             data.addProperty("beforeId", beforeId);
         }
         req.add("data", data);
 
         writer.println(gson.toJson(req));
+    }
+
+    // Gửi SEARCH_PRIVATE_MESSAGES cho hội thoại đang mở
+    private void searchPrivateMessages(String keyword, int beforeId) {
+        String partner = view.getCurrentPartnerUsername();
+        if (partner == null || keyword == null || keyword.trim().isEmpty()) {
+            return;
+        }
+        JsonObject req = new JsonObject();
+        req.addProperty("action", "SEARCH_PRIVATE_MESSAGES");
+        JsonObject data = new JsonObject();
+        data.addProperty("targetUser", partner);
+        data.addProperty("keyword", keyword.trim());
+        data.addProperty("limit", SEARCH_PAGE_SIZE);
+        if (beforeId > 0) {
+            data.addProperty("beforeId", beforeId);
+        }
+        req.add("data", data);
+
+        writer.println(gson.toJson(req));
+    }
+
+    private void jumpToMessage(int messageId) {
+        if (messageId <= 0) return;
+        if (view.getMessageListPanel().scrollToMessage(messageId)) {
+            cancelPendingJump();
+            return;
+        }
+        String partner = view.getCurrentPartnerUsername();
+        int oldestId = view.getMessageListPanel().getOldestMessageId();
+        if (partner != null && view.getMessageListPanel().hasMoreMessages() && oldestId > messageId) {
+            pendingJumpMessageId = messageId;
+            remainingJumpPages = MAX_JUMP_LOAD_PAGES;
+            requestHistory(partner, oldestId, JUMP_HISTORY_LIMIT);
+        }
+    }
+
+    private void cancelPendingJump() {
+        pendingJumpMessageId = 0;
+        remainingJumpPages = 0;
     }
 
     // Gửi tin nhắn lên Server
@@ -223,8 +278,50 @@ public class PrivateChatController {
                 } else {
                     view.getMessageListPanel().setMessages(list, hasMore);
                 }
+                if (pendingJumpMessageId > 0) {
+                    if (view.getMessageListPanel().scrollToMessage(pendingJumpMessageId)) {
+                        cancelPendingJump();
+                    } else {
+                        int oldestId = view.getMessageListPanel().getOldestMessageId();
+                        if (hasMore && remainingJumpPages > 0 && oldestId > pendingJumpMessageId) {
+                            remainingJumpPages--;
+                            requestHistory(targetUser, oldestId, JUMP_HISTORY_LIMIT);
+                        } else {
+                            cancelPendingJump();
+                        }
+                    }
+                }
             }
         });
+    }
+
+    // SEARCH_PRIVATE_MESSAGES_RESPONSE
+    public void onSearchResultsReceived(JsonObject resData) {
+        if (resData == null) return;
+
+        String targetUser = resData.has("targetUser") ? resData.get("targetUser").getAsString() : "";
+        String keyword = resData.has("keyword") ? resData.get("keyword").getAsString() : "";
+        int beforeId = resData.has("beforeId") ? resData.get("beforeId").getAsInt() : 0;
+        boolean hasMore = resData.has("hasMore") && resData.get("hasMore").getAsBoolean();
+        List<ChatMessage> list = new ArrayList<>();
+        if (resData.has("messages") && resData.get("messages").isJsonArray()) {
+            for (JsonElement elem : resData.getAsJsonArray("messages")) {
+                ChatMessage msg = ChatMessage.fromJson(elem.getAsJsonObject(), currentUsername);
+                if (msg != null) {
+                    list.add(msg);
+                }
+            }
+        }
+        SwingUtilities.invokeLater(() -> {
+            String activeUser = view.getCurrentPartnerUsername();
+            if (activeUser != null && activeUser.equalsIgnoreCase(targetUser)) {
+                view.getSearchPanel().setResults(keyword, list, beforeId, hasMore);
+            }
+        });
+    }
+
+    public void onSearchFailed(String errorMessage) {
+        SwingUtilities.invokeLater(() -> view.getSearchPanel().showError(errorMessage));
     }
 
     // Server xác nhận đã lưu thì mới hiện tin của mình lên khung chat
@@ -277,6 +374,7 @@ public class PrivateChatController {
             String target = sender.equalsIgnoreCase(currentUsername) ? receiver : sender;
             if (partner != null && partner.equalsIgnoreCase(target)) {
                 view.getMessageListPanel().recallMessage(messageId);
+                view.getSearchPanel().removeMessage(messageId);
             }
         });
     }
@@ -289,9 +387,10 @@ public class PrivateChatController {
             String receiver = data.get("receiver").getAsString();
             String target = sender.equalsIgnoreCase(currentUsername) ? receiver : sender;
             if (partner != null && partner.equalsIgnoreCase(target)) {
-                view.getMessageListPanel().editMessage(
-                        data.get("messageId").getAsInt(),
-                        data.get("content").getAsString());
+                int messageId = data.get("messageId").getAsInt();
+                String content = data.get("content").getAsString();
+                view.getMessageListPanel().editMessage(messageId, content);
+                view.getSearchPanel().updateMessage(messageId, content);
             }
         });
     }
