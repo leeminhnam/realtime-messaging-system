@@ -1,7 +1,6 @@
 package private_chat.model;
 
 import com.google.gson.JsonObject;
-import file_notification.model.MediaContent;
 
 public class ChatMessage {
     private int id;
@@ -15,12 +14,6 @@ public class ChatMessage {
     private boolean isRead;
     private boolean isRecalled;
     private boolean isEdited;
-    private int replyToMessageId;
-    private String replyToSender;
-    private String replyToSenderName;
-    private String replyToContent;
-    private boolean replyToRecalled;
-    private boolean replyToIsMine;
 
     public ChatMessage() {
     }
@@ -77,58 +70,7 @@ public class ChatMessage {
         if (json.has("senderFullName") && !json.get("senderFullName").isJsonNull()) {
             msg.senderName = json.get("senderFullName").getAsString();
         }
-        // Thông tin tin nhắn được trả lời (nếu có)
-        if (!msg.isRecalled && json.has("replyToMessageId") && !json.get("replyToMessageId").isJsonNull()) {
-            int replyId = json.get("replyToMessageId").getAsInt();
-            if (replyId > 0) {
-                msg.replyToMessageId = replyId;
-                msg.replyToSender = json.has("replyToSender") && !json.get("replyToSender").isJsonNull()
-                        ? json.get("replyToSender").getAsString()
-                        : "";
-                msg.replyToSenderName = json.has("replyToSenderFullName") && !json.get("replyToSenderFullName").isJsonNull()
-                        ? json.get("replyToSenderFullName").getAsString()
-                        : "";
-                msg.replyToRecalled = json.has("replyToRecalled") && !json.get("replyToRecalled").isJsonNull()
-                        && json.get("replyToRecalled").getAsBoolean();
-                msg.replyToContent = msg.replyToRecalled
-                        ? ""
-                        : (json.has("replyToContent") && !json.get("replyToContent").isJsonNull()
-                                ? json.get("replyToContent").getAsString()
-                                : "");
-                msg.replyToIsMine = currentUsername != null && !msg.replyToSender.isEmpty()
-                        && msg.replyToSender.equalsIgnoreCase(currentUsername);
-            }
-        }
         return msg;
-    }
-
-    // Tạo chuỗi xem trước gọn gàng cho cả tin nhắn chữ và tin nhắn media
-    public static String formatContentPreview(String content, int maxLength) {
-        if (content == null || content.isEmpty()) {
-            return "";
-        }
-        MediaContent media = MediaContent.parse(content);
-        String text;
-        if (media != null && media.isMedia()) {
-            String prefix;
-            if (media.isImage()) prefix = "[Hình ảnh] ";
-            else if (media.isAudio()) prefix = "[Tin nhắn thoại]";
-            else if (media.isVideo()) prefix = "[Video] ";
-            else prefix = "[Tệp] ";
-
-            if (media.isAudio()) {
-                text = prefix + " (" + media.getFormattedDuration() + ")";
-            } else {
-                String fileName = media.getFileName() != null ? media.getFileName() : "";
-                text = prefix + fileName;
-            }
-        } else {
-            text = content.replace('\r', ' ').replace('\n', ' ').trim();
-        }
-        if (maxLength > 3 && text.length() > maxLength) {
-            return text.substring(0, maxLength - 3) + "...";
-        }
-        return text;
     }
 
     // Ưu tiên họ tên, không có thì dùng username
@@ -241,81 +183,6 @@ public class ChatMessage {
         isRecalled = true;
         isEdited = false;
         content = "";
-        replyToMessageId = 0;
-        replyToSender = null;
-        replyToSenderName = null;
-        replyToContent = null;
-        replyToRecalled = false;
-        replyToIsMine = false;
-    }
-
-    public boolean hasReply() {
-        return replyToMessageId > 0;
-    }
-
-    public int getReplyToMessageId() {
-        return replyToMessageId;
-    }
-
-    public String getReplyToSender() {
-        return replyToSender != null ? replyToSender : "";
-    }
-
-    public String getReplyToSenderName() {
-        if (replyToSenderName != null && !replyToSenderName.isEmpty()) {
-            return replyToSenderName;
-        }
-        return getReplyToSender();
-    }
-
-    public String getReplyToDisplaySender() {
-        if (replyToIsMine) {
-            return "Bạn";
-        }
-        String name = getReplyToSenderName();
-        return name.isEmpty() ? "Tin nhắn gốc" : name;
-    }
-
-    public String getReplyToContent() {
-        return replyToContent != null ? replyToContent : "";
-    }
-
-    public boolean isReplyToRecalled() {
-        return replyToRecalled;
-    }
-
-    public boolean isReplyToMine() {
-        return replyToIsMine;
-    }
-
-    public String getReplyPreviewText(int maxLength) {
-        if (replyToRecalled) {
-            return "Tin nhắn đã được thu hồi";
-        }
-        return formatContentPreview(replyToContent, maxLength);
-    }
-
-    public void setReplyInfo(int replyToMessageId, String replyToSender, String replyToSenderName,
-            String replyToContent, boolean replyToRecalled, boolean replyToIsMine) {
-        this.replyToMessageId = replyToMessageId;
-        this.replyToSender = replyToSender;
-        this.replyToSenderName = replyToSenderName;
-        this.replyToContent = replyToRecalled ? "" : replyToContent;
-        this.replyToRecalled = replyToRecalled;
-        this.replyToIsMine = replyToIsMine;
-    }
-
-    public void markReplyTargetRecalled() {
-        if (replyToMessageId > 0) {
-            replyToRecalled = true;
-            replyToContent = "";
-        }
-    }
-
-    public void updateReplyTargetContent(String newContent) {
-        if (replyToMessageId > 0 && !replyToRecalled) {
-            replyToContent = newContent;
-        }
     }
 
     public boolean isEdited() {

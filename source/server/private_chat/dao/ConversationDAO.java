@@ -9,45 +9,6 @@ import java.util.List;
 
 public class ConversationDAO {
 
-    // Tìm đoạn chat giữa hai người mà không tạo mới
-    public static Conversation findConversation(String userA, String userB) {
-        if (userA == null || userB == null || userA.trim().isEmpty() || userB.trim().isEmpty()
-                || userA.trim().equalsIgnoreCase(userB.trim())) {
-            return null;
-        }
-
-        userA = userA.trim();
-        userB = userB.trim();
-        String u1 = userA.compareToIgnoreCase(userB) <= 0 ? userA : userB;
-        String u2 = userA.compareToIgnoreCase(userB) <= 0 ? userB : userA;
-
-        String findSQL = "SELECT id, user1_username, user2_username, created_at, updated_at "
-                + "FROM conversations WHERE (user1_username = ? AND user2_username = ?) "
-                + "   OR (user1_username = ? AND user2_username = ?)";
-
-        try (Connection conn = DatabaseManager.getConnection();
-                PreparedStatement pstmt = conn.prepareStatement(findSQL)) {
-            pstmt.setString(1, u1);
-            pstmt.setString(2, u2);
-            pstmt.setString(3, u2);
-            pstmt.setString(4, u1);
-
-            try (ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) {
-                    return new Conversation(
-                            rs.getInt("id"),
-                            rs.getString("user1_username"),
-                            rs.getString("user2_username"),
-                            rs.getString("created_at"),
-                            rs.getString("updated_at"));
-                }
-            }
-        } catch (SQLException e) {
-            System.err.println("[ConversationDAO] Lỗi tìm đoạn chat: " + e.getMessage());
-        }
-        return null;
-    }
-
     // Mỗi cặp người dùng chỉ có một hội thoại: sắp xếp hai username trước khi tìm
     public static Conversation getOrCreateConversation(String userA, String userB) {
         if (userA == null || userB == null || userA.trim().isEmpty() || userB.trim().isEmpty()

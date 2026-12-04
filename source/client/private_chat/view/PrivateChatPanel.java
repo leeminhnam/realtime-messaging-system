@@ -45,7 +45,6 @@ public class PrivateChatPanel extends JPanel {
 
     public void showPlaceholder() {
         inputPanel.cancelEdit();
-        inputPanel.cancelReply();
         cardLayout.show(cardsPanel, CARD_PLACEHOLDER);
     }
 

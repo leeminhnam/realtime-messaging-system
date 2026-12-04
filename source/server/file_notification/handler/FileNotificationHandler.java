@@ -11,7 +11,6 @@ import group_chat.handler.GroupChatHandler;
 import group_chat.model.GroupMessage;
 import private_chat.dao.ConversationDAO;
 import private_chat.dao.MessageDAO;
-import private_chat.handler.PrivateChatHandler;
 import private_chat.model.Conversation;
 import private_chat.model.Message;
 
@@ -91,19 +90,6 @@ public class FileNotificationHandler {
             return;
         }
 
-        Integer replyToMessageId = PrivateChatHandler.parseOptionalReplyId(data);
-        if (replyToMessageId != null && replyToMessageId < 0) {
-            sendResponse(senderWriter, "SEND_FILE_RESPONSE", "FAILED", "ID tin nhắn trả lời không hợp lệ!", null);
-            return;
-        }
-        if (replyToMessageId != null) {
-            String replyError = PrivateChatHandler.validatePrivateReply(senderUsername, receiverUsername, replyToMessageId);
-            if (replyError != null) {
-                sendResponse(senderWriter, "SEND_FILE_RESPONSE", "FAILED", replyError, null);
-                return;
-            }
-        }
-
         try {
             // Giải mã Base64 thành byte
             byte[] fileBytes = Base64.getDecoder().decode(base64Data);
@@ -132,7 +118,7 @@ public class FileNotificationHandler {
             String contentString = buildMediaContent(attachment, duration, caption);
 
             // Lưu vào bảng messages
-            Message savedMsg = MessageDAO.saveMessage(conv.getId(), senderUsername, contentString, replyToMessageId);
+            Message savedMsg = MessageDAO.saveMessage(conv.getId(), senderUsername, contentString);
             if (savedMsg != null) {
                 FileAttachmentDAO.updateMessageId(attachment.getId(), savedMsg.getId());
             }
@@ -150,7 +136,6 @@ public class FileNotificationHandler {
             resData.addProperty("fileName", originalFileName);
             resData.addProperty("fileSize", fileSize);
             resData.addProperty("duration", duration);
-            PrivateChatHandler.appendReplyFields(resData, savedMsg);
 
             // Phản hồi thành công cho người gửi
             sendResponse(senderWriter, "SEND_FILE_RESPONSE", "SUCCESS", "Gửi tệp thành công!", resData);
@@ -237,19 +222,6 @@ public class FileNotificationHandler {
             return;
         }
 
-        Integer replyToMessageId = PrivateChatHandler.parseOptionalReplyId(data);
-        if (replyToMessageId != null && replyToMessageId < 0) {
-            sendResponse(senderWriter, response, "FAILED", "ID tin nhắn trả lời không hợp lệ!", null);
-            return;
-        }
-        if (replyToMessageId != null) {
-            String replyError = GroupChatHandler.validateGroupReply(groupId, replyToMessageId);
-            if (replyError != null) {
-                sendResponse(senderWriter, response, "FAILED", replyError, null);
-                return;
-            }
-        }
-
         byte[] fileBytes;
         try {
             fileBytes = Base64.getDecoder().decode(base64Data);
@@ -269,7 +241,7 @@ public class FileNotificationHandler {
             }
 
             GroupMessage saved = GroupMessageDAO.saveMessage(groupId, senderUsername,
-                    buildMediaContent(attachment, duration, caption), replyToMessageId);
+                    buildMediaContent(attachment, duration, caption));
             if (saved == null) {
                 sendResponse(senderWriter, response, "FAILED", "Lỗi lưu tin nhắn nhóm vào CSDL!", null);
                 return;

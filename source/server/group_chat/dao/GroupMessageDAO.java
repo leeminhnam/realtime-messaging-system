@@ -10,21 +10,12 @@ import java.util.List;
 public class GroupMessageDAO {
     // Câu SELECT dùng chung
     private static final String SELECT_MESSAGE = "SELECT m.id, m.group_id, m.sender_username, u.full_name, "
-            + "m.content, m.sent_at, m.is_recalled, m.is_edited, m.reply_to_message_id, "
-            + "r.sender_username AS reply_sender_username, ru.full_name AS reply_sender_full_name, "
-            + "r.content AS reply_content, r.is_recalled AS reply_is_recalled "
-            + "FROM group_messages m "
-            + "LEFT JOIN users u ON u.username = m.sender_username "
-            + "LEFT JOIN group_messages r ON r.id = m.reply_to_message_id "
-            + "LEFT JOIN users ru ON ru.username = r.sender_username ";
+            + "m.content, m.sent_at, m.is_recalled, m.is_edited FROM group_messages m "
+            + "LEFT JOIN users u ON u.username = m.sender_username ";
 
     public static GroupMessage saveMessage(int groupId, String senderUsername, String content) {
-        return saveMessage(groupId, senderUsername, content, null);
-    }
-
-    public static GroupMessage saveMessage(int groupId, String senderUsername, String content, Integer replyToMessageId) {
-        String sql = "INSERT INTO group_messages(group_id, sender_username, content, sent_at, reply_to_message_id) "
-                + "VALUES(?, ?, ?, datetime('now', 'localtime'), ?)";
+        String sql = "INSERT INTO group_messages(group_id, sender_username, content, sent_at) "
+                + "VALUES(?, ?, ?, datetime('now', 'localtime'))";
 
         try (Connection conn = DatabaseManager.getConnection();
                 PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -32,11 +23,6 @@ public class GroupMessageDAO {
             pstmt.setInt(1, groupId);
             pstmt.setString(2, senderUsername);
             pstmt.setString(3, content);
-            if (replyToMessageId != null && replyToMessageId > 0) {
-                pstmt.setInt(4, replyToMessageId);
-            } else {
-                pstmt.setNull(4, Types.INTEGER);
-            }
             pstmt.executeUpdate();
 
             try (ResultSet rs = pstmt.getGeneratedKeys()) {
@@ -51,12 +37,8 @@ public class GroupMessageDAO {
     }
 
     public static GroupMessage saveMessageIfMember(int groupId, String senderUsername, String content) {
-        return saveMessageIfMember(groupId, senderUsername, content, null);
-    }
-
-    public static GroupMessage saveMessageIfMember(int groupId, String senderUsername, String content, Integer replyToMessageId) {
-        String sql = "INSERT INTO group_messages(group_id, sender_username, content, sent_at, reply_to_message_id) "
-                + "SELECT ?, ?, ?, datetime('now', 'localtime'), ? "
+        String sql = "INSERT INTO group_messages(group_id, sender_username, content, sent_at) "
+                + "SELECT ?, ?, ?, datetime('now', 'localtime') "
                 + "WHERE EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND username = ?)";
 
         try (Connection conn = DatabaseManager.getConnection();
@@ -65,13 +47,8 @@ public class GroupMessageDAO {
             pstmt.setInt(1, groupId);
             pstmt.setString(2, senderUsername);
             pstmt.setString(3, content);
-            if (replyToMessageId != null && replyToMessageId > 0) {
-                pstmt.setInt(4, replyToMessageId);
-            } else {
-                pstmt.setNull(4, Types.INTEGER);
-            }
-            pstmt.setInt(5, groupId);
-            pstmt.setString(6, senderUsername);
+            pstmt.setInt(4, groupId);
+            pstmt.setString(5, senderUsername);
             if (pstmt.executeUpdate() == 0) {
                 return null;
             }
@@ -103,11 +80,12 @@ public class GroupMessageDAO {
         return null;
     }
 
+    // Lấy N tin mới nhất của nhóm, trả về theo thứ tự cũ đến mới
     public static List<GroupMessage> getHistory(int groupId, int limit) {
         return getHistory(groupId, 0, limit);
     }
 
-    // Lấy N tin nhắn
+    // Lấy N tin ngay trước tin beforeId (beforeId <= 0 là lấy tin mới nhất), trả về theo thứ tự cũ đến mới
     public static List<GroupMessage> getHistory(int groupId, int beforeId, int limit) {
         List<GroupMessage> list = new ArrayList<>();
         int upperId = beforeId > 0 ? beforeId : Integer.MAX_VALUE;
@@ -170,26 +148,6 @@ public class GroupMessageDAO {
     private static GroupMessage readMessage(ResultSet rs) throws SQLException {
         String sender = rs.getString("sender_username");
         String fullName = rs.getString("full_name");
-        boolean isRecalled = rs.getInt("is_recalled") == 1;
-        int rawReplyId = rs.getInt("reply_to_message_id");
-        Integer replyToMessageId = (!isRecalled && !rs.wasNull() && rawReplyId > 0) ? rawReplyId : null;
-        String replySender = null;
-        String replySenderFullName = null;
-        String replyContent = null;
-        Boolean replyRecalled = null;
-        if (replyToMessageId != null) {
-            replySender = rs.getString("reply_sender_username");
-            String rFullName = rs.getString("reply_sender_full_name");
-            replySenderFullName = (rFullName != null && !rFullName.isEmpty()) ? rFullName : replySender;
-            boolean parentMissing = replySender == null;
-            boolean parentRecalled = parentMissing || rs.getInt("reply_is_recalled") == 1;
-            replyRecalled = parentRecalled;
-            replyContent = parentRecalled ? "" : rs.getString("reply_content");
-            if (replySender == null) {
-                replySender = "";
-                replySenderFullName = "";
-            }
-        }
         return new GroupMessage(
                 rs.getInt("id"),
                 rs.getInt("group_id"),
@@ -197,12 +155,7 @@ public class GroupMessageDAO {
                 fullName != null ? fullName : sender,
                 rs.getString("content"),
                 rs.getString("sent_at"),
-                isRecalled,
-                rs.getInt("is_edited") == 1,
-                replyToMessageId,
-                replySender,
-                replySenderFullName,
-                replyContent,
-                replyRecalled);
+                rs.getInt("is_recalled") == 1,
+                rs.getInt("is_edited") == 1);
     }
 }

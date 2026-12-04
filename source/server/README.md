@@ -93,9 +93,9 @@ Action không hỗ trợ nhận lại `{"action":"ERROR","status":"FAILED","mess
 | Module | Action | Phản hồi |
 |--------|--------|----------|
 | Account | `REGISTER`, `LOGIN`, `UPDATE_PROFILE`, `CHANGE_PASSWORD`, `GET_USER_LIST` | `<ACTION>_RESPONSE` |
-| Private chat | `SEND_PRIVATE_MESSAGE` (hỗ trợ `replyToMessageId`), `EDIT_PRIVATE_MESSAGE`, `RECALL_PRIVATE_MESSAGE`, `GET_CHAT_HISTORY`, `MARK_MESSAGES_READ` | `<ACTION>_RESPONSE` |
-| Group chat | `CREATE_GROUP`, `GET_MY_GROUPS`, `GET_GROUP_MEMBERS`, `ADD_GROUP_MEMBER`, `REMOVE_GROUP_MEMBER`, `TRANSFER_LEADER`, `LEAVE_GROUP`, `DELETE_GROUP`, `SEND_GROUP_MESSAGE` (hỗ trợ `replyToMessageId`), `EDIT_GROUP_MESSAGE`, `RECALL_GROUP_MESSAGE`, `GET_GROUP_HISTORY` | `<ACTION>_RESPONSE` |
-| File | `SEND_FILE`, `SEND_GROUP_FILE` (hỗ trợ `replyToMessageId`, nội dung tệp mã hóa Base64), `DOWNLOAD_FILE` | `<ACTION>_RESPONSE` |
+| Private chat | `SEND_PRIVATE_MESSAGE`, `EDIT_PRIVATE_MESSAGE`, `RECALL_PRIVATE_MESSAGE`, `GET_CHAT_HISTORY`, `MARK_MESSAGES_READ` | `<ACTION>_RESPONSE` |
+| Group chat | `CREATE_GROUP`, `GET_MY_GROUPS`, `GET_GROUP_MEMBERS`, `ADD_GROUP_MEMBER`, `REMOVE_GROUP_MEMBER`, `TRANSFER_LEADER`, `LEAVE_GROUP`, `DELETE_GROUP`, `SEND_GROUP_MESSAGE`, `EDIT_GROUP_MESSAGE`, `RECALL_GROUP_MESSAGE`, `GET_GROUP_HISTORY` | `<ACTION>_RESPONSE` |
+| File | `SEND_FILE`, `SEND_GROUP_FILE`, `DOWNLOAD_FILE` (nội dung tệp mã hóa Base64) | `<ACTION>_RESPONSE` |
 
 Các action chat 1-1, chat nhóm và `UPDATE_PROFILE` yêu cầu kết nối đã đăng nhập; server lấy người gửi từ phiên đăng nhập của socket, không tin vào username trong gói.
 
@@ -154,10 +154,10 @@ File SQLite: `source/server/data/messaging_app.db` (bảng được tạo bằng
 |------|----------|
 | `users` | Tài khoản: username, mật khẩu băm, họ tên, avatar, trạng thái |
 | `conversations` | Hội thoại 1-1, mỗi cặp người dùng một dòng |
-| `messages` | Tin nhắn 1-1, cờ `is_read`, `is_recalled`, `is_edited`, tham chiếu `reply_to_message_id` |
+| `messages` | Tin nhắn 1-1, cờ `is_read`, `is_recalled`, `is_edited` |
 | `chat_groups` | Nhóm chat |
 | `group_members` | Thành viên nhóm và vai trò `LEADER` / `MEMBER` |
-| `group_messages` | Tin nhắn nhóm, cờ `is_recalled`, `is_edited`, tham chiếu `reply_to_message_id` |
+| `group_messages` | Tin nhắn nhóm, cờ `is_recalled`, `is_edited` |
 | `file_attachments` | Metadata tệp (loại `IMAGE`/`AUDIO`/`VIDEO`/`FILE`, kích thước, đường dẫn lưu, `group_id` nếu là tệp nhóm) |
 
 Nội dung tệp nằm trong `source/server/data/uploads/`. Đổi thư mục dữ liệu bằng `-Dchatnest.db.dir=<thư mục>` (bộ test dùng cách này để không đụng CSDL thật).
@@ -214,7 +214,7 @@ Bộ test nằm ở `source/test/`, test trực tiếp DAO và handler bằng g�
 javac -encoding UTF-8 -cp "source/lib/*" -d out_test $(find source/server source/client source/test -name '*.java') && java -Dfile.encoding=UTF-8 -cp "out_test;source/lib/*" AllTests
 ```
 
-Kết quả mong đợi: `Kết quả: 329 đạt, 0 lỗi`.
+Kết quả mong đợi: `Kết quả: 285 đạt, 0 lỗi`.
 
 Test mạng thật (khởi động server và nhiều Client socket, cần tắt server đang chạy vì dùng cổng 8888):
 ```bash

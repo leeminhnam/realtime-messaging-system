@@ -91,19 +91,6 @@ public class PrivateChatHandler {
             return;
         }
 
-        Integer replyToMessageId = parseOptionalReplyId(data);
-        if (replyToMessageId != null && replyToMessageId < 0) {
-            sendResponse(senderWriter, "SEND_PRIVATE_MESSAGE_RESPONSE", "FAILED", "ID tin nhắn trả lời không hợp lệ!", null);
-            return;
-        }
-        if (replyToMessageId != null) {
-            String replyError = validatePrivateReply(senderUsername, receiverUsername, replyToMessageId);
-            if (replyError != null) {
-                sendResponse(senderWriter, "SEND_PRIVATE_MESSAGE_RESPONSE", "FAILED", replyError, null);
-                return;
-            }
-        }
-
         System.out.println("[CHAT] Yêu cầu gửi tin: @" + senderUsername + " -> @" + receiverUsername + ": " + content);
 
         // Tìm hoặc tạo mới đoạn chat giữa 2 người
@@ -115,7 +102,7 @@ public class PrivateChatHandler {
         }
 
         // Lưu tin nhắn vào CSDL
-        Message savedMsg = MessageDAO.saveMessage(conv.getId(), senderUsername, content, replyToMessageId);
+        Message savedMsg = MessageDAO.saveMessage(conv.getId(), senderUsername, content);
         if (savedMsg == null) {
             sendResponse(senderWriter, "SEND_PRIVATE_MESSAGE_RESPONSE", "FAILED", "Lỗi lưu tin nhắn vào CSDL!", null);
             return;
@@ -129,13 +116,12 @@ public class PrivateChatHandler {
         msgData.addProperty("receiver", receiverUsername);
         msgData.addProperty("content", savedMsg.getContent());
         msgData.addProperty("sentAt", savedMsg.getSentAt());
-        appendReplyFields(msgData, savedMsg);
 
         // Phản hồi người gửi
         sendResponse(senderWriter, "SEND_PRIVATE_MESSAGE_RESPONSE", "SUCCESS", "Gửi tin nhắn thành công!", msgData);
 
         // Người nhận đang online thì đẩy tin và thông báo luôn
-        PrintWriter receiverWriter = findWriter(onlineClients, receiverUsername);
+        PrintWriter receiverWriter = onlineClients.get(receiverUsername);
         if (receiverWriter != null) {
             // Gửi tin vào khung chat
             JsonObject receivePacket = new JsonObject();
@@ -269,7 +255,7 @@ public class PrivateChatHandler {
         }
     }
 
-    // Lấy lịch sử
+    // Lấy lịch sử (có beforeId thì lấy trang tin cũ hơn tin đó), đồng thời đánh dấu đã đọc tin của người kia
     private static void handleGetChatHistory(JsonObject data, PrintWriter writer, String currentUsername) {
         if (!data.has("targetUser")) {
             sendResponse(writer, "GET_CHAT_HISTORY_RESPONSE", "FAILED", "Thiếu thông tin người cần lấy tin nhắn!", null);
@@ -289,6 +275,7 @@ public class PrivateChatHandler {
         // Lấy tin nhắn cũ
         List<Message> history = MessageDAO.getMessagesByConversationId(conv.getId(), beforeId, limit);
 
+        // Mở hội thoại thì coi như đã đọc tin của người kia
         MessageDAO.markMessagesAsRead(conv.getId(), currentUsername);
 
         JsonObject resData = new JsonObject();
@@ -336,70 +323,5 @@ public class PrivateChatHandler {
             res.add("data", data);
         }
         writer.println(gson.toJson(res));
-    }
-
-    // Trả về null nếu không có replyToMessageId; trả về -1 nếu sai kiểu hoặc <= 0; trả về ID hợp lệ (> 0)
-    public static Integer parseOptionalReplyId(JsonObject data) {
-        if (data == null || !data.has("replyToMessageId") || data.get("replyToMessageId").isJsonNull()) {
-            return null;
-        }
-        try {
-            if (!data.get("replyToMessageId").isJsonPrimitive()
-                    || !data.get("replyToMessageId").getAsJsonPrimitive().isNumber()) {
-                return -1;
-            }
-            int id = data.get("replyToMessageId").getAsBigDecimal().intValueExact();
-            return id > 0 ? id : -1;
-        } catch (RuntimeException e) {
-            return -1;
-        }
-    }
-
-    // Kiểm tra tin nhắn được trả lời có nằm trong cùng cuộc hội thoại và chưa bị thu hồi không
-    public static String validatePrivateReply(String senderUsername, String receiverUsername, int replyToMessageId) {
-        Conversation existingConv = ConversationDAO.findConversation(senderUsername, receiverUsername);
-        if (existingConv == null) {
-            return "Không tìm thấy tin nhắn cần trả lời trong cuộc hội thoại này!";
-        }
-        Message target = MessageDAO.getMessageById(replyToMessageId);
-        if (target == null || target.getConversationId() != existingConv.getId()) {
-            return "Không tìm thấy tin nhắn cần trả lời trong cuộc hội thoại này!";
-        }
-        if (target.isRecalled()) {
-            return "Không thể trả lời tin nhắn đã thu hồi!";
-        }
-        return null;
-    }
-
-    public static void appendReplyFields(JsonObject target, Message msg) {
-        if (target == null || msg == null || msg.getReplyToMessageId() == null) {
-            return;
-        }
-        target.addProperty("replyToMessageId", msg.getReplyToMessageId());
-        if (msg.getReplyToSender() != null) {
-            target.addProperty("replyToSender", msg.getReplyToSender());
-        }
-        if (msg.getReplyToSenderFullName() != null) {
-            target.addProperty("replyToSenderFullName", msg.getReplyToSenderFullName());
-        }
-        if (msg.getReplyToContent() != null) {
-            target.addProperty("replyToContent", msg.getReplyToContent());
-        }
-        if (msg.getReplyToRecalled() != null) {
-            target.addProperty("replyToRecalled", msg.getReplyToRecalled());
-        }
-    }
-
-    private static PrintWriter findWriter(Map<String, PrintWriter> onlineClients, String username) {
-        PrintWriter direct = onlineClients.get(username);
-        if (direct != null) {
-            return direct;
-        }
-        for (Map.Entry<String, PrintWriter> entry : onlineClients.entrySet()) {
-            if (entry.getKey().equalsIgnoreCase(username)) {
-                return entry.getValue();
-            }
-        }
-        return null;
     }
 }

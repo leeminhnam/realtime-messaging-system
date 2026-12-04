@@ -38,8 +38,7 @@ public final class HttpApiAdapter {
             "SEND_PRIVATE_MESSAGE", "GET_CHAT_HISTORY", "MARK_MESSAGES_READ",
             "CREATE_GROUP", "GET_MY_GROUPS", "GET_GROUP_MEMBERS", "ADD_GROUP_MEMBER",
             "REMOVE_GROUP_MEMBER", "TRANSFER_LEADER", "LEAVE_GROUP", "SEND_GROUP_MESSAGE",
-            "GET_GROUP_HISTORY", "SEND_FILE", "DOWNLOAD_FILE",
-            "RECALL_PRIVATE_MESSAGE", "RECALL_GROUP_MESSAGE",
+            "GET_GROUP_HISTORY", "SEND_FILE", "DOWNLOAD_FILE", "RECALL_PRIVATE_MESSAGE", "RECALL_GROUP_MESSAGE",
             "EDIT_PRIVATE_MESSAGE", "EDIT_GROUP_MESSAGE");
     private static final Set<String> EVENTS = Set.of("USER_STATUS_CHANGE", "RECEIVE_PRIVATE_MESSAGE",
             "RECEIVE_NOTIFICATION", "RECEIVE_GROUP_MESSAGE", "GROUP_UPDATED",
@@ -219,7 +218,6 @@ public final class HttpApiAdapter {
             case "SEND_PRIVATE_MESSAGE":
                 stringField(data, "receiver", true);
                 stringField(data, "content", true);
-                intField(data, "replyToMessageId", false, 1);
                 break;
             case "GET_CHAT_HISTORY":
                 stringField(data, "targetUser", true);
@@ -253,7 +251,6 @@ public final class HttpApiAdapter {
             case "SEND_GROUP_MESSAGE":
                 intField(data, "groupId", true, 1);
                 stringField(data, "content", true);
-                intField(data, "replyToMessageId", false, 1);
                 break;
             case "GET_GROUP_HISTORY":
                 intField(data, "groupId", true, 1);
@@ -267,7 +264,6 @@ public final class HttpApiAdapter {
                 stringField(data, "fileType", false);
                 stringField(data, "caption", false);
                 intField(data, "duration", false, 0);
-                intField(data, "replyToMessageId", false, 1);
                 break;
             case "RECALL_PRIVATE_MESSAGE":
             case "RECALL_GROUP_MESSAGE":
