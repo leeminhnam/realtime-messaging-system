@@ -88,17 +88,14 @@ public class ServerMain {
                         if (AccountHandler.isAccountAction(action)) {
                             String loggedInUser = AccountHandler.handleAccountAction(message, writer, authenticatedUsername);
 
-                            // Trả về username nghĩa là vừa đăng nhập thành công
                             if (loggedInUser != null) {
                                 this.authenticatedUsername = loggedInUser;
                                 onlineClients.put(loggedInUser, writer);
 
-                                // Lấy họ tên để gửi kèm khi broadcast
                                 Map<String, String> userInfo = UserDAO.getUserByUsername(loggedInUser);
                                 String fullName = userInfo != null ? userInfo.get("fullName") : loggedInUser;
                                 String avatar = userInfo != null ? userInfo.get("avatar") : "";
 
-                                // Báo cho các Client khác là người này vừa online
                                 String statusJson = AccountHandler.createStatusChangeJson(loggedInUser, "ONLINE", fullName, avatar);
                                 broadcast(statusJson, loggedInUser);
                             }
@@ -135,7 +132,6 @@ public class ServerMain {
                     onlineClients.remove(authenticatedUsername);
                     UserDAO.updateStatus(authenticatedUsername, "OFFLINE");
 
-                    // Báo cho mọi người là đã offline
                     String statusJson = AccountHandler.createStatusChangeJson(authenticatedUsername, "OFFLINE");
                     broadcast(statusJson, authenticatedUsername);
                     System.out.println("[SERVER] User '" + authenticatedUsername + "' chuyển sang OFFLINE.");

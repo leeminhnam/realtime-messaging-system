@@ -93,7 +93,6 @@ public class AccountHandler {
             resData.addProperty("avatar", user.get("avatar"));
             resData.addProperty("status", "ONLINE");
 
-            // Gửi kèm danh sách người dùng để Client dựng danh bạ luôn
             List<Map<String, String>> allUsers = UserDAO.getAllUsers();
             resData.add("allUsers", gson.toJsonTree(allUsers));
 

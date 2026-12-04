@@ -15,7 +15,6 @@ public class UserDAO {
     public static boolean register(String username, String password, String fullName) {
         String sql = "INSERT INTO users(username, password, full_name, status) VALUES(?, ?, ?, 'OFFLINE')";
 
-        // Băm mật khẩu
         String hashedPassword = BCrypt.hashpw(password, BCrypt.gensalt());
 
         try (Connection conn = DatabaseManager.getConnection();
@@ -42,9 +41,7 @@ public class UserDAO {
 
             if (rs.next()) {
                 String storedHash = rs.getString("password");
-                // So mật khẩu nhập vào với mã băm trong CSDL
                 if (BCrypt.checkpw(password, storedHash)) {
-                    // Chuyển trạng thái sang ONLINE
                     updateStatus(username, "ONLINE");
 
                     User user = new User(rs.getString("username"), rs.getString("full_name"),

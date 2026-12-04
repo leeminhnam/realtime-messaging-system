@@ -89,7 +89,6 @@ public class LoginFrame extends JFrame {
             return;
         }
 
-        // Controller thực hiện kết nối mạng; View chỉ chịu trách nhiệm hiển thị kết quả.
         AccountController.loginAsync(SERVER_HOST, SERVER_PORT, username, password,
                 session -> {
                     dispose(); // đóng màn hình đăng nhập

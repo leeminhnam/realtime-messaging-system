@@ -20,7 +20,6 @@ import java.util.function.BiConsumer;
 public final class AccountController {
     private AccountController() { }
 
-    /** Đăng nhập bằng một Socket mới; nếu thành công, chuyển Socket cho MainFrame sử dụng tiếp. */
     public static void loginAsync(String host, int port, String username, String password,
             Consumer<LoginSession> onSuccess, Consumer<String> onFailure, Consumer<Exception> onError) {
         new Thread(() -> {
@@ -47,7 +46,6 @@ public final class AccountController {
                 String message = res.get("message").getAsString();
 
                 if ("SUCCESS".equalsIgnoreCase(status)) {
-                    // Phần socket này vẫn mở để Client tiếp tục chat sau đăng nhập.
                     LoginSession session = new LoginSession(socket, reader, writer, res.getAsJsonObject("data"));
                     SwingUtilities.invokeLater(() -> onSuccess.accept(session));
                 } else {

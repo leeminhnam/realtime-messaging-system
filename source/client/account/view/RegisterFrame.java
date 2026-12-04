@@ -90,7 +90,6 @@ public class RegisterFrame extends JFrame {
             return;
         }
 
-        // Việc mở Socket và gửi/nhận JSON được xử lý trong Controller.
         AccountController.registerAsync(host, port, username, password, fullName,
                 (status, message) -> {
                     if ("SUCCESS".equalsIgnoreCase(status)) {
