@@ -84,9 +84,7 @@ public class MainFrame extends JFrame {
 
         // Mở hộp thoại hồ sơ cá nhân
         btnProfile.addActionListener(e -> {
-            new ProfileDialog(this, writer, currentUser, () -> {
-                updateUserInfoDisplay();
-            }).setVisible(true);
+            new ProfileDialog(this, writer, currentUser).setVisible(true);
         });
 
         // Mở hộp thoại đổi mật khẩu riêng
@@ -206,6 +204,21 @@ public class MainFrame extends JFrame {
                         SwingUtilities.invokeLater(() -> {
                             userListPanel.updateUserStatus(user, status, userFullName);
                             privateChatController.onPartnerStatusChanged(user, status);
+                            if (userFullName != null && !userFullName.isEmpty()) {
+                                privateChatController.onPartnerProfileChanged(user, userFullName);
+                                groupChatController.onUserProfileChanged(user, userFullName);
+                            }
+                        });
+                    }
+                    // Đồng bộ hồ sơ của người dùng khác theo sự kiện từ server.
+                    else if ("USER_PROFILE_CHANGE".equalsIgnoreCase(action)) {
+                        JsonObject data = msg.getAsJsonObject("data");
+                        String username = data.get("username").getAsString();
+                        String fullName = data.get("fullName").getAsString();
+                        SwingUtilities.invokeLater(() -> {
+                            userListPanel.updateUserProfile(username, fullName);
+                            privateChatController.onPartnerProfileChanged(username, fullName);
+                            groupChatController.onUserProfileChanged(username, fullName);
                         });
                     }
                     // Tin nhắn riêng gửi tới (tin chữ hoặc tệp)
@@ -311,9 +324,15 @@ public class MainFrame extends JFrame {
                         String message = msg.get("message").getAsString();
                         SwingUtilities.invokeLater(() -> {
                             if ("SUCCESS".equalsIgnoreCase(status)) {
+                                JsonObject data = msg.getAsJsonObject("data");
+                                String username = data.get("username").getAsString();
+                                String fullName = data.get("fullName").getAsString();
+                                currentUser.addProperty("fullName", fullName);
+                                if (data.has("avatar")) currentUser.add("avatar", data.get("avatar"));
+                                updateUserInfoDisplay();
+                                groupChatController.onUserProfileChanged(username, fullName);
                                 JOptionPane.showMessageDialog(this, message, "Thành công",
                                         JOptionPane.INFORMATION_MESSAGE);
-                                updateUserInfoDisplay();
                             } else {
                                 JOptionPane.showMessageDialog(this, message, "Lỗi", JOptionPane.ERROR_MESSAGE);
                             }

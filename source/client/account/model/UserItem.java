@@ -4,7 +4,7 @@ package account.model;
 // Một dòng trong danh bạ
 public class UserItem {
     private final String username;
-    private final String fullName;
+    private String fullName;
     private String status;
 
     public UserItem(String username, String fullName, String status) {
@@ -15,6 +15,10 @@ public class UserItem {
 
     public String getUsername() {
         return username;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
     }
 
     public String getFullName() {

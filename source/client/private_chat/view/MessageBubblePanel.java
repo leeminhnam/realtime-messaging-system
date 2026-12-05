@@ -22,6 +22,7 @@ public class MessageBubblePanel extends JPanel {
     private final ChatMessage message;
     private final Consumer<ChatMessage> recallListener;
     private final Consumer<ChatMessage> editListener;
+    private JLabel lblSender;
     private boolean playingAudio;
     private ImageViewerDialog imageViewer;
 
@@ -73,7 +74,19 @@ public class MessageBubblePanel extends JPanel {
         repaint();
     }
 
+    public void updateSenderName(String username, String fullName) {
+        if (username.equalsIgnoreCase(message.getSender())) {
+            message.setSenderName(fullName);
+            if (lblSender != null) {
+                lblSender.setText(message.getSenderName());
+                revalidate();
+                repaint();
+            }
+        }
+    }
+
     private void render() {
+        lblSender = null;
         if (message.isRecalled()) {
             add(createTextBubble(message, message.isMine()));
             return;
@@ -143,7 +156,7 @@ public class MessageBubblePanel extends JPanel {
 
         // Chat nhóm: hiện tên người gửi phía trên tin nhắn của người khác
         if (showSender && !isMine) {
-            JLabel lblSender = new JLabel(msg.getSenderName());
+            lblSender = new JLabel(msg.getSenderName());
             lblSender.setFont(new Font("Segoe UI", Font.BOLD, 11));
             lblSender.setForeground(new Color(0, 100, 200));
             bubbleBox.add(lblSender);

@@ -77,6 +77,9 @@ public class UserListPanel extends JPanel {
         UserItem item = userMap.get(username.toLowerCase());
         if (item != null) {
             item.setStatus(status);
+            if (fullName != null && !fullName.isEmpty()) {
+                item.setFullName(fullName);
+            }
             int index = listModel.indexOf(item);
             if (index != -1) {
                 listModel.set(index, item);
@@ -93,6 +96,15 @@ public class UserListPanel extends JPanel {
 
     public void updateUserStatus(String username, String status) {
         updateUserStatus(username, status, null);
+    }
+
+    public void updateUserProfile(String username, String fullName) {
+        UserItem item = userMap.get(username.toLowerCase());
+        if (item == null) return;
+        item.setFullName(fullName);
+        int index = listModel.indexOf(item);
+        if (index != -1) listModel.set(index, item);
+        userJList.repaint();
     }
 
     public void addUnread(String username) {

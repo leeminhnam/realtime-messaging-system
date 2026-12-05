@@ -297,6 +297,15 @@ public class PrivateChatController {
     }
 
     // Người đang chat online/offline thì cập nhật header
+    public void onPartnerProfileChanged(String username, String fullName) {
+        ChatPartner partner = view.getHeaderPanel().getCurrentPartner();
+        if (partner != null && partner.getUsername().equalsIgnoreCase(username)) {
+            partner.setFullName(fullName);
+            view.getHeaderPanel().setPartner(partner);
+        }
+        view.getMessageListPanel().updateSenderName(username, fullName);
+    }
+
     public void onPartnerStatusChanged(String username, String status) {
         String activeUser = view.getCurrentPartnerUsername();
         if (activeUser != null && activeUser.equalsIgnoreCase(username)) {

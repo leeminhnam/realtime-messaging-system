@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 import java.io.PrintWriter;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 public class AccountHandler {
     private static final Gson gson = new Gson();
@@ -23,6 +24,11 @@ public class AccountHandler {
 
     // Trả về username nếu vừa đăng nhập thành công, còn lại trả về null
     public static String handleAccountAction(String jsonReq, PrintWriter writer, String currentUsername) {
+        return handleAccountAction(jsonReq, writer, currentUsername, (json, excludedUser) -> {});
+    }
+
+    public static String handleAccountAction(String jsonReq, PrintWriter writer, String currentUsername,
+            BiConsumer<String, String> broadcaster) {
         try {
             JsonObject req = JsonParser.parseString(jsonReq).getAsJsonObject();
             String action = req.has("action") ? req.get("action").getAsString() : "";
@@ -38,7 +44,7 @@ public class AccountHandler {
                     return handleLogin(data, writer);
 
                 case "UPDATE_PROFILE":
-                    handleUpdateProfile(currentUsername, data, writer);
+                    handleUpdateProfile(currentUsername, data, writer, broadcaster);
                     break;
 
                 case "CHANGE_PASSWORD":
@@ -105,13 +111,19 @@ public class AccountHandler {
     }
 
     // Cập nhật hồ sơ
-    private static void handleUpdateProfile(String currentUsername, JsonObject data, PrintWriter writer) {
+    private static void handleUpdateProfile(String currentUsername, JsonObject data, PrintWriter writer,
+            BiConsumer<String, String> broadcaster) {
         if (currentUsername == null || currentUsername.isEmpty()) {
             sendResponse(writer, "UPDATE_PROFILE_RESPONSE", "FAILED", "Bạn chưa đăng nhập!", null);
             return;
         }
 
-        String fullName = data.get("fullName").getAsString();
+        String fullName = data.has("fullName") && !data.get("fullName").isJsonNull()
+                ? data.get("fullName").getAsString().trim() : "";
+        if (fullName.isEmpty()) {
+            sendResponse(writer, "UPDATE_PROFILE_RESPONSE", "FAILED", "Họ tên không được để trống!", null);
+            return;
+        }
         String avatar = data.has("avatar") ? data.get("avatar").getAsString() : "";
 
         boolean ok = UserDAO.updateProfile(currentUsername, fullName, avatar);
@@ -121,6 +133,13 @@ public class AccountHandler {
             resData.addProperty("fullName", fullName);
             resData.addProperty("avatar", avatar);
             sendResponse(writer, "UPDATE_PROFILE_RESPONSE", "SUCCESS", "Cập nhật hồ sơ thành công!", resData);
+
+            // Đồng bộ hồ sơ tới các client khác sau khi lưu thành công.
+            JsonObject event = new JsonObject();
+            event.addProperty("action", "USER_PROFILE_CHANGE");
+            event.addProperty("status", "SUCCESS");
+            event.add("data", resData);
+            broadcaster.accept(gson.toJson(event), currentUsername);
         } else {
             sendResponse(writer, "UPDATE_PROFILE_RESPONSE", "FAILED", "Lỗi cập nhật CSDL!", null);
         }

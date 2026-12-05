@@ -86,7 +86,7 @@ public class ServerMain {
 
                         // Tài khoản
                         if (AccountHandler.isAccountAction(action)) {
-                            String loggedInUser = AccountHandler.handleAccountAction(message, writer, authenticatedUsername);
+                            String loggedInUser = AccountHandler.handleAccountAction(message, writer, authenticatedUsername, ServerMain::broadcast);
 
                             if (loggedInUser != null) {
                                 this.authenticatedUsername = loggedInUser;

@@ -74,6 +74,10 @@ public class ChatMessage {
     }
 
     // Ưu tiên họ tên, không có thì dùng username
+    public void setSenderName(String senderName) {
+        this.senderName = senderName;
+    }
+
     public String getSenderName() {
         return senderName != null && !senderName.isEmpty() ? senderName : sender;
     }

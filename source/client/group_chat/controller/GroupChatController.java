@@ -492,6 +492,14 @@ public class GroupChatController {
     }
 
     // Hiện thông báo nổi cho tin nhóm
+    public void onUserProfileChanged(String username, String fullName) {
+        chatView.getMessageListPanel().updateSenderName(username, fullName);
+        if (membersDialog != null && membersDialog.isVisible()
+                && chatView.getCurrentGroupId() > 0) {
+            requestMembers(chatView.getCurrentGroupId());
+        }
+    }
+
     private void showGroupNotification(JsonObject data) {
         int groupId = data.get("groupId").getAsInt();
         boolean watching = groupId == chatView.getCurrentGroupId() && chatView.isShowing() && parent.isActive();

@@ -18,6 +18,12 @@ public class MessageListPanel extends JPanel {
     private final Map<Integer, String> editedContents = new HashMap<>();
     private final Map<Integer, MessageBubblePanel> bubbles = new HashMap<>();
 
+    public void updateSenderName(String username, String fullName) {
+        for (MessageBubblePanel bubble : bubbles.values()) {
+            bubble.updateSenderName(username, fullName);
+        }
+    }
+
     public void setRecallListener(Consumer<ChatMessage> listener) {
         recallListener = listener;
     }

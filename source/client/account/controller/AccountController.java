@@ -70,7 +70,6 @@ public final class AccountController {
                     BufferedReader reader = new BufferedReader(
                             new InputStreamReader(socket.getInputStream(), "UTF-8"))) {
 
-                // Đóng gói JSON đăng ký
                 JsonObject req = new JsonObject();
                 req.addProperty("action", "REGISTER");
                 JsonObject data = new JsonObject();
@@ -79,10 +78,8 @@ public final class AccountController {
                 data.addProperty("fullName", fullName);
                 req.add("data", data);
 
-                // Gửi sang Server
                 writer.println(req.toString());
 
-                // Đọc phản hồi
                 String responseStr = reader.readLine();
                 if (responseStr == null) {
                     throw new java.io.IOException("Server đã đóng kết nối trong lúc đăng ký");

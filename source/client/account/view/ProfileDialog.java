@@ -13,13 +13,13 @@ public class ProfileDialog extends JDialog {
 
     private JTextField txtUsername;
     private JTextField txtFullName;
-    private final Runnable onProfileUpdated;
 
-    public ProfileDialog(Frame parent, PrintWriter writer, JsonObject currentUser, Runnable onProfileUpdated) {
+
+    public ProfileDialog(Frame parent, PrintWriter writer, JsonObject currentUser) {
         super(parent, "Hồ sơ cá nhân", true);
         this.writer = writer;
         this.currentUser = currentUser;
-        this.onProfileUpdated = onProfileUpdated;
+
 
         setSize(380, 230);
         setLocationRelativeTo(parent);
@@ -82,12 +82,6 @@ public class ProfileDialog extends JDialog {
 
         // Controller đóng gói yêu cầu UPDATE_PROFILE và gửi qua Socket hiện tại.
         AccountController.sendUpdateProfile(writer, newFullName);
-
-        currentUser.addProperty("fullName", newFullName);
-
-        if (onProfileUpdated != null) {
-            onProfileUpdated.run();
-        }
 
         dispose();
     }
