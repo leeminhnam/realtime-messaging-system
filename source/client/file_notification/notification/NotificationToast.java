@@ -1,5 +1,8 @@
 package file_notification.notification;
 
+import ui.Icons;
+import ui.Theme;
+
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.SourceDataLine;
@@ -52,7 +55,7 @@ public class NotificationToast extends JWindow {
     private NotificationToast(JFrame parent, String type, String title, String message, Runnable onClick) {
         super(parent);
 
-        setSize(320, 85);
+        setSize(348, 84);
 
         // Góc dưới bên phải màn hình
         GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
@@ -63,44 +66,63 @@ public class NotificationToast extends JWindow {
 
         setAlwaysOnTop(true);
 
-        JPanel panel = new JPanel(new BorderLayout(10, 5)) {
+        JPanel panel = new JPanel(new BorderLayout(12, 0)) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(255, 255, 255));
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
-                g2.setColor(new Color(0, 132, 255));
-                g2.setStroke(new BasicStroke(2));
-                g2.drawRoundRect(1, 1, getWidth() - 2, getHeight() - 2, 16, 16);
+                g2.setColor(Theme.BG_SURFACE);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
+                // Thanh nhấn Indigo mảnh bên trái
+                g2.setColor(Theme.PRIMARY);
+                g2.fillRoundRect(0, 0, 5, getHeight(), 6, 6);
+                // Viền tinh tế
+                g2.setColor(Theme.BORDER_STRONG);
+                g2.setStroke(new BasicStroke(1f));
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
                 g2.dispose();
             }
         };
-        panel.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+        panel.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 12));
         panel.setCursor(new Cursor(Cursor.HAND_CURSOR));
 
-        // Icon theo loại thông báo
-        String iconText;
+        // Icon vector theo loại thông báo trong huy hiệu tròn dịu
+        Icon notifIcon;
         switch (type != null ? type.toUpperCase() : "TEXT") {
             case "IMAGE":
-                iconText = "🖼️";
+                notifIcon = Icons.image(20, Theme.PRIMARY);
                 break;
             case "AUDIO":
-                iconText = "🎙️";
+                notifIcon = Icons.microphone(20, Theme.PRIMARY);
                 break;
             case "VIDEO":
-                iconText = "🎬";
+                notifIcon = Icons.video(20, Theme.PRIMARY);
                 break;
             case "FILE":
-                iconText = "📄";
+                notifIcon = Icons.fileDoc(20, Theme.PRIMARY);
                 break;
             default:
-                iconText = "💬";
+                notifIcon = Icons.chatBubble(20, Theme.PRIMARY);
                 break;
         }
 
-        JLabel lblIcon = new JLabel(iconText);
-        lblIcon.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 28));
+        JPanel iconBadge = new JPanel(new GridBagLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Theme.BG_SELECTED);
+                g2.fillOval(0, 0, getWidth(), getHeight());
+                g2.dispose();
+            }
+        };
+        iconBadge.setOpaque(false);
+        iconBadge.setPreferredSize(new Dimension(42, 42));
+        iconBadge.add(new JLabel(notifIcon));
+
+        JPanel iconWrap = new JPanel(new GridBagLayout());
+        iconWrap.setOpaque(false);
+        iconWrap.add(iconBadge);
 
         // Nội dung thông báo
         JPanel textPanel = new JPanel();
@@ -108,28 +130,27 @@ public class NotificationToast extends JWindow {
         textPanel.setOpaque(false);
 
         JLabel lblSender = new JLabel(title);
-        lblSender.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        lblSender.setForeground(new Color(20, 20, 20));
+        lblSender.setFont(Theme.fontBold(13));
+        lblSender.setForeground(Theme.TEXT_PRIMARY);
 
         String safeMsg = message != null ? message : "Đã gửi một thông điệp";
-        if (safeMsg.length() > 50) {
-            safeMsg = safeMsg.substring(0, 48) + "...";
+        if (safeMsg.length() > 46) {
+            safeMsg = safeMsg.substring(0, 44) + "...";
         }
         JLabel lblMessage = new JLabel(safeMsg);
-        lblMessage.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        lblMessage.setForeground(new Color(90, 90, 90));
+        lblMessage.setFont(Theme.font(12));
+        lblMessage.setForeground(Theme.TEXT_SECONDARY);
 
+        textPanel.add(Box.createVerticalGlue());
         textPanel.add(lblSender);
         textPanel.add(Box.createVerticalStrut(3));
         textPanel.add(lblMessage);
+        textPanel.add(Box.createVerticalGlue());
 
-        panel.add(lblIcon, BorderLayout.WEST);
-        panel.add(textPanel, BorderLayout.CENTER);
-
-        // Nút đóng
-        JLabel lblClose = new JLabel("✕");
-        lblClose.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        lblClose.setForeground(new Color(160, 160, 160));
+        // Nút đóng bằng icon vector X sắc nét
+        JLabel lblClose = new JLabel(Icons.close(13, Theme.TEXT_MUTED));
+        lblClose.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 2));
+        lblClose.setVerticalAlignment(SwingConstants.TOP);
         lblClose.setCursor(new Cursor(Cursor.HAND_CURSOR));
         lblClose.addMouseListener(new MouseAdapter() {
             @Override
@@ -137,6 +158,9 @@ public class NotificationToast extends JWindow {
                 dispose();
             }
         });
+
+        panel.add(iconWrap, BorderLayout.WEST);
+        panel.add(textPanel, BorderLayout.CENTER);
         panel.add(lblClose, BorderLayout.EAST);
 
         setContentPane(panel);

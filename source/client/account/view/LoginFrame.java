@@ -2,6 +2,9 @@ package account.view;
 
 import account.controller.AccountController;
 import com.google.gson.JsonObject;
+import ui.Icons;
+import ui.Theme;
+import ui.UiComponents;
 
 import javax.swing.*;
 import java.awt.*;
@@ -22,6 +25,7 @@ public class LoginFrame extends JFrame {
 
     private JTextField txtUsername;
     private JPasswordField txtPassword;
+    private JButton btnLogin;
 
     private final LoginSuccessCallback loginSuccessCallback;
 
@@ -30,7 +34,7 @@ public class LoginFrame extends JFrame {
 
         setTitle("ChatNest - Đăng nhập");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(420, 260);
+        setSize(430, 460);
         setLocationRelativeTo(null);
         setResizable(false);
 
@@ -38,41 +42,89 @@ public class LoginFrame extends JFrame {
     }
 
     private void initUI() {
-        JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
-        mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 25, 20, 25));
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(Theme.BG_SURFACE);
+        root.setBorder(BorderFactory.createEmptyBorder(30, 36, 26, 36));
 
-        JLabel lblTitle = new JLabel("ĐĂNG NHẬP HỆ THỐNG", SwingConstants.CENTER);
-        lblTitle.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        lblTitle.setForeground(new Color(33, 150, 243));
-        mainPanel.add(lblTitle, BorderLayout.NORTH);
+        // Phần thương hiệu trên cùng
+        JPanel headerPanel = new JPanel();
+        headerPanel.setLayout(new BoxLayout(headerPanel, BoxLayout.Y_AXIS));
+        headerPanel.setOpaque(false);
 
-        JPanel formPanel = new JPanel(new GridLayout(2, 2, 8, 12));
+        JLabel lblLogo = new JLabel(Icons.brandLogo(54));
+        lblLogo.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JLabel lblTitle = new JLabel("Chào mừng trở lại");
+        lblTitle.setFont(Theme.fontBold(22));
+        lblTitle.setForeground(Theme.TEXT_PRIMARY);
+        lblTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JLabel lblSubtitle = new JLabel("Đăng nhập vào ChatNest để tiếp tục trò chuyện");
+        lblSubtitle.setFont(Theme.font(13));
+        lblSubtitle.setForeground(Theme.TEXT_SECONDARY);
+        lblSubtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        headerPanel.add(lblLogo);
+        headerPanel.add(Box.createVerticalStrut(14));
+        headerPanel.add(lblTitle);
+        headerPanel.add(Box.createVerticalStrut(4));
+        headerPanel.add(lblSubtitle);
+        headerPanel.add(Box.createVerticalStrut(24));
+
+        // Form nhập liệu xếp dọc hiện đại
+        JPanel formPanel = new JPanel();
+        formPanel.setLayout(new BoxLayout(formPanel, BoxLayout.Y_AXIS));
+        formPanel.setOpaque(false);
 
         txtUsername = new JTextField();
+        UiComponents.styleTextField(txtUsername, "Nhập tên đăng nhập...");
+        txtUsername.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        txtUsername.setAlignmentX(Component.LEFT_ALIGNMENT);
+
         txtPassword = new JPasswordField();
+        UiComponents.styleTextField(txtPassword, "Nhập mật khẩu...");
+        txtPassword.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        txtPassword.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        formPanel.add(new JLabel("Tên đăng nhập:"));
+        formPanel.add(UiComponents.createFieldLabel("Tên đăng nhập"));
+        formPanel.add(Box.createVerticalStrut(6));
         formPanel.add(txtUsername);
-        formPanel.add(new JLabel("Mật khẩu:"));
+        formPanel.add(Box.createVerticalStrut(14));
+        formPanel.add(UiComponents.createFieldLabel("Mật khẩu"));
+        formPanel.add(Box.createVerticalStrut(6));
         formPanel.add(txtPassword);
+        formPanel.add(Box.createVerticalStrut(22));
 
-        mainPanel.add(formPanel, BorderLayout.CENTER);
-
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 0));
-        JButton btnLogin = new JButton("Đăng nhập");
-        JButton btnRegister = new JButton("Đăng ký");
-
-        btnLogin.setPreferredSize(new Dimension(110, 32));
-        btnRegister.setPreferredSize(new Dimension(110, 32));
-
-        btnRegister.addActionListener(e -> handleOpenRegister());
+        btnLogin = UiComponents.createPrimaryButton("Đăng nhập");
+        btnLogin.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+        btnLogin.setPreferredSize(new Dimension(0, 42));
+        btnLogin.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnLogin.addActionListener(e -> handleLogin());
+        formPanel.add(btnLogin);
 
-        buttonPanel.add(btnLogin);
-        buttonPanel.add(btnRegister);
-        mainPanel.add(buttonPanel, BorderLayout.SOUTH);
+        // Chân trang: chuyển sang đăng ký
+        JPanel footerPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 0));
+        footerPanel.setOpaque(false);
+        footerPanel.setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
 
-        setContentPane(mainPanel);
+        JLabel lblNoAccount = new JLabel("Chưa có tài khoản?");
+        lblNoAccount.setFont(Theme.font(13));
+        lblNoAccount.setForeground(Theme.TEXT_SECONDARY);
+
+        JButton btnRegister = UiComponents.createTintedButton("Đăng ký ngay");
+        btnRegister.setFont(Theme.fontBold(12));
+        btnRegister.setMargin(new Insets(5, 12, 5, 12));
+        btnRegister.addActionListener(e -> handleOpenRegister());
+
+        footerPanel.add(lblNoAccount);
+        footerPanel.add(btnRegister);
+
+        root.add(headerPanel, BorderLayout.NORTH);
+        root.add(formPanel, BorderLayout.CENTER);
+        root.add(footerPanel, BorderLayout.SOUTH);
+
+        getRootPane().setDefaultButton(btnLogin);
+        setContentPane(root);
     }
 
     private void handleOpenRegister() {

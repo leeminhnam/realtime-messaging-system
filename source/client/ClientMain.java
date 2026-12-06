@@ -1,15 +1,11 @@
 import account.view.LoginFrame;
-import com.formdev.flatlaf.FlatLightLaf;
+import ui.Theme;
 
 import javax.swing.*;
 
 public class ClientMain {
     public static void main(String[] args) {
-        try {
-            FlatLightLaf.setup();
-        } catch (Exception e) {
-            System.err.println("Không thể thiết lập FlatLaf: " + e.getMessage());
-        }
+        Theme.setup();
 
         SwingUtilities.invokeLater(ClientMain::showLoginFrame);
     }

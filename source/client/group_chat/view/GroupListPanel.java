@@ -1,6 +1,9 @@
 package group_chat.view;
 
 import group_chat.model.GroupItem;
+import ui.Icons;
+import ui.Theme;
+import ui.UiComponents;
 
 import javax.swing.*;
 import java.awt.*;
@@ -11,8 +14,13 @@ import java.util.Map;
 public class GroupListPanel extends JPanel {
     private final String currentUsername;
     private final DefaultListModel<GroupItem> listModel = new DefaultListModel<>();
-    private final JList<GroupItem> groupJList = new JList<>(listModel);
-    private final JButton btnCreate = new JButton("＋ Tạo nhóm mới");
+    private final JList<GroupItem> groupJList = new JList<GroupItem>(listModel) {
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+    };
+    private final JButton btnCreate;
 
     private final Map<Integer, Integer> unreadMap = new HashMap<>();
 
@@ -28,11 +36,23 @@ public class GroupListPanel extends JPanel {
     public GroupListPanel(String currentUsername) {
         this.currentUsername = currentUsername;
 
-        setLayout(new BorderLayout(0, 5));
-        setBorder(BorderFactory.createTitledBorder("Danh sách nhóm"));
+        setLayout(new BorderLayout());
+        setBackground(Theme.BG_SURFACE);
+
+        btnCreate = UiComponents.createTintedButton("Tạo nhóm mới");
+        btnCreate.setIcon(Icons.plus(14, Theme.PRIMARY));
+        btnCreate.setIconTextGap(8);
+        btnCreate.setPreferredSize(new Dimension(0, 38));
+
+        JPanel topBar = new JPanel(new BorderLayout());
+        topBar.setBackground(Theme.BG_SURFACE);
+        topBar.setBorder(BorderFactory.createEmptyBorder(10, 12, 6, 12));
+        topBar.add(btnCreate, BorderLayout.CENTER);
 
         groupJList.setCellRenderer(new GroupCellRenderer());
         groupJList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        groupJList.setBackground(Theme.BG_SURFACE);
+        groupJList.setFixedCellHeight(62);
         groupJList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && !updating) {
                 GroupItem selected = groupJList.getSelectedValue();
@@ -44,10 +64,12 @@ public class GroupListPanel extends JPanel {
             }
         });
 
-        btnCreate.setFocusPainted(false);
+        JScrollPane scrollPane = new JScrollPane(groupJList);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder(4, 0, 6, 0));
+        scrollPane.getViewport().setBackground(Theme.BG_SURFACE);
 
-        add(btnCreate, BorderLayout.NORTH);
-        add(new JScrollPane(groupJList), BorderLayout.CENTER);
+        add(topBar, BorderLayout.NORTH);
+        add(scrollPane, BorderLayout.CENTER);
     }
 
     public void setGroupSelectListener(GroupSelectListener listener) {
@@ -99,31 +121,100 @@ public class GroupListPanel extends JPanel {
     }
 
     private class GroupCellRenderer extends JPanel implements ListCellRenderer<GroupItem> {
+        private final UiComponents.AvatarBadge avatar = new UiComponents.AvatarBadge(38);
         private final JLabel lblName = new JLabel();
+        private final JLabel lblLeaderIcon = new JLabel(Icons.star(12, Theme.WARNING_TEXT));
         private final JLabel lblInfo = new JLabel();
+        private final JLabel lblUnread;
+        private boolean selected;
 
         public GroupCellRenderer() {
-            setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-            setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+            setLayout(new BorderLayout(10, 0));
+            setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
+            setOpaque(false);
 
-            lblName.setFont(new Font("Segoe UI", Font.BOLD, 13));
-            lblInfo.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-            lblInfo.setForeground(new Color(130, 130, 130));
+            JPanel titleRow = new JPanel(new BorderLayout(5, 0));
+            titleRow.setOpaque(false);
+            titleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            add(lblName);
-            add(lblInfo);
+            lblName.setFont(Theme.fontBold(13));
+            lblName.setForeground(Theme.TEXT_PRIMARY);
+            lblLeaderIcon.setToolTipText("Bạn là trưởng nhóm");
+
+            titleRow.add(lblLeaderIcon, BorderLayout.WEST);
+            titleRow.add(lblName, BorderLayout.CENTER);
+
+            lblInfo.setFont(Theme.font(11));
+            lblInfo.setForeground(Theme.TEXT_SECONDARY);
+            lblInfo.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            JPanel centerPanel = new JPanel();
+            centerPanel.setLayout(new BoxLayout(centerPanel, BoxLayout.Y_AXIS));
+            centerPanel.setOpaque(false);
+            centerPanel.add(Box.createVerticalGlue());
+            centerPanel.add(titleRow);
+            centerPanel.add(Box.createVerticalStrut(2));
+            centerPanel.add(lblInfo);
+            centerPanel.add(Box.createVerticalGlue());
+
+            lblUnread = new JLabel() {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    if (getText() != null && !getText().isEmpty()) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        int pillH = 22;
+                        int pillY = (getHeight() - pillH) / 2;
+                        g2.setColor(Theme.PRIMARY);
+                        g2.fillRoundRect(0, pillY, getWidth(), pillH, pillH, pillH);
+                        g2.dispose();
+                    }
+                    super.paintComponent(g);
+                }
+            };
+            lblUnread.setFont(Theme.fontBold(11));
+            lblUnread.setForeground(Color.WHITE);
+            lblUnread.setHorizontalAlignment(SwingConstants.CENTER);
+            lblUnread.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+
+            add(avatar, BorderLayout.WEST);
+            add(centerPanel, BorderLayout.CENTER);
+            add(lblUnread, BorderLayout.EAST);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(Theme.BG_SURFACE);
+            g2.fillRect(0, 0, getWidth(), getHeight());
+            if (selected) {
+                g2.setColor(Theme.BG_SELECTED);
+                g2.fillRoundRect(8, 3, getWidth() - 16, getHeight() - 6, 12, 12);
+                g2.setColor(Theme.PRIMARY);
+                g2.fillRoundRect(8, 12, 3, getHeight() - 24, 3, 3);
+            }
+            g2.dispose();
+            super.paintComponent(g);
         }
 
         @Override
         public Component getListCellRendererComponent(JList<? extends GroupItem> list, GroupItem value, int index,
                 boolean isSelected, boolean cellHasFocus) {
-            String prefix = value.getLeader().equalsIgnoreCase(currentUsername) ? "★ " : "";
+            this.selected = isSelected;
+            boolean isLeader = value.getLeader().equalsIgnoreCase(currentUsername);
             int unread = unreadMap.getOrDefault(value.getId(), 0);
-            String suffix = unread > 0 ? "  (" + unread + " mới)" : "";
 
-            lblName.setText(prefix + value.getName() + suffix);
-            lblInfo.setText(value.getMemberCount() + " thành viên");
-            setBackground(isSelected ? new Color(225, 238, 255) : Color.WHITE);
+            avatar.setGroup(value.getName());
+            lblLeaderIcon.setVisible(isLeader);
+            lblName.setText(value.getName());
+            lblName.setForeground(isSelected ? Theme.PRIMARY : Theme.TEXT_PRIMARY);
+            lblInfo.setText(value.getMemberCount() + " thành viên" + (isLeader ? " • Trưởng nhóm" : ""));
+
+            lblUnread.setText(unread > 0 ? "(" + unread + " mới)" : "");
+            lblUnread.setVisible(unread > 0);
+            setToolTipText(value.getName() + " (" + value.getMemberCount() + " thành viên)");
+
             return this;
         }
     }

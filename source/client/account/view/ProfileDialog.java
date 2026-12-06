@@ -2,6 +2,8 @@ package account.view;
 
 import account.controller.AccountController;
 import com.google.gson.JsonObject;
+import ui.Theme;
+import ui.UiComponents;
 
 import javax.swing.*;
 import java.awt.*;
@@ -14,14 +16,12 @@ public class ProfileDialog extends JDialog {
     private JTextField txtUsername;
     private JTextField txtFullName;
 
-
     public ProfileDialog(Frame parent, PrintWriter writer, JsonObject currentUser) {
         super(parent, "Hồ sơ cá nhân", true);
         this.writer = writer;
         this.currentUser = currentUser;
 
-
-        setSize(380, 230);
+        setSize(410, 360);
         setLocationRelativeTo(parent);
         setResizable(false);
 
@@ -29,46 +29,87 @@ public class ProfileDialog extends JDialog {
     }
 
     private void initUI() {
-        JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
-        mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-
-        JLabel lblTitle = new JLabel("CẬP NHẬT HỒ SƠ", SwingConstants.CENTER);
-        lblTitle.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        lblTitle.setForeground(new Color(33, 150, 243));
-        mainPanel.add(lblTitle, BorderLayout.NORTH);
-
-        JPanel formPanel = new JPanel(new GridLayout(2, 2, 10, 12));
-
         String username = currentUser.has("username") ? currentUser.get("username").getAsString() : "";
         String fullName = currentUser.has("fullName") ? currentUser.get("fullName").getAsString() : "";
 
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(Theme.BG_SURFACE);
+        root.setBorder(BorderFactory.createEmptyBorder(24, 28, 22, 28));
+
+        // Avatar & tiêu đề
+        JPanel headerPanel = new JPanel();
+        headerPanel.setLayout(new BoxLayout(headerPanel, BoxLayout.Y_AXIS));
+        headerPanel.setOpaque(false);
+
+        UiComponents.AvatarBadge avatar = new UiComponents.AvatarBadge(60);
+        avatar.setUser(username, fullName.isEmpty() ? username : fullName, true, true);
+        avatar.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JLabel lblTitle = new JLabel("Hồ sơ cá nhân");
+        lblTitle.setFont(Theme.fontBold(18));
+        lblTitle.setForeground(Theme.TEXT_PRIMARY);
+        lblTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JLabel lblSub = new JLabel("Cập nhật tên hiển thị của bạn trong ChatNest");
+        lblSub.setFont(Theme.font(12));
+        lblSub.setForeground(Theme.TEXT_SECONDARY);
+        lblSub.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        headerPanel.add(avatar);
+        headerPanel.add(Box.createVerticalStrut(10));
+        headerPanel.add(lblTitle);
+        headerPanel.add(Box.createVerticalStrut(3));
+        headerPanel.add(lblSub);
+        headerPanel.add(Box.createVerticalStrut(18));
+
+        // Form
+        JPanel formPanel = new JPanel();
+        formPanel.setLayout(new BoxLayout(formPanel, BoxLayout.Y_AXIS));
+        formPanel.setOpaque(false);
+
         txtUsername = new JTextField(username);
+        UiComponents.styleTextField(txtUsername, "");
         txtUsername.setEditable(false);
+        txtUsername.setBackground(Theme.BG_SUBTLE);
+        txtUsername.setForeground(Theme.TEXT_SECONDARY);
+        txtUsername.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        txtUsername.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         txtFullName = new JTextField(fullName);
+        UiComponents.styleTextField(txtFullName, "Nhập họ và tên...");
+        txtFullName.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        txtFullName.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        formPanel.add(new JLabel("Tên đăng nhập:"));
+        formPanel.add(UiComponents.createFieldLabel("Tên đăng nhập"));
+        formPanel.add(Box.createVerticalStrut(5));
         formPanel.add(txtUsername);
-        formPanel.add(new JLabel("Họ và tên:"));
+        formPanel.add(Box.createVerticalStrut(12));
+        formPanel.add(UiComponents.createFieldLabel("Họ và tên"));
+        formPanel.add(Box.createVerticalStrut(5));
         formPanel.add(txtFullName);
 
-        mainPanel.add(formPanel, BorderLayout.CENTER);
+        // Nút hành động
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        btnPanel.setOpaque(false);
+        btnPanel.setBorder(BorderFactory.createEmptyBorder(18, 0, 0, 0));
 
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 0));
-        JButton btnSave = new JButton("Lưu");
-        JButton btnCancel = new JButton("Hủy");
-
-        btnSave.setPreferredSize(new Dimension(90, 32));
-        btnCancel.setPreferredSize(new Dimension(90, 32));
-
-        btnSave.addActionListener(e -> handleSaveProfile());
+        JButton btnCancel = UiComponents.createSecondaryButton("Hủy");
+        btnCancel.setPreferredSize(new Dimension(92, 36));
         btnCancel.addActionListener(e -> dispose());
 
-        btnPanel.add(btnSave);
-        btnPanel.add(btnCancel);
-        mainPanel.add(btnPanel, BorderLayout.SOUTH);
+        JButton btnSave = UiComponents.createPrimaryButton("Lưu thay đổi");
+        btnSave.setPreferredSize(new Dimension(126, 36));
+        btnSave.addActionListener(e -> handleSaveProfile());
 
-        setContentPane(mainPanel);
+        btnPanel.add(btnCancel);
+        btnPanel.add(btnSave);
+
+        root.add(headerPanel, BorderLayout.NORTH);
+        root.add(formPanel, BorderLayout.CENTER);
+        root.add(btnPanel, BorderLayout.SOUTH);
+
+        getRootPane().setDefaultButton(btnSave);
+        setContentPane(root);
     }
 
     private void handleSaveProfile() {

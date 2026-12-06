@@ -13,6 +13,9 @@ import group_chat.view.GroupListPanel;
 import private_chat.controller.PrivateChatController;
 import private_chat.model.ChatPartner;
 import private_chat.view.PrivateChatPanel;
+import ui.Icons;
+import ui.Theme;
+import ui.UiComponents;
 
 import javax.swing.*;
 import java.awt.*;
@@ -27,7 +30,9 @@ public class MainFrame extends JFrame {
     private final JsonObject currentUser;
     private volatile boolean loggingOut = false;
 
+    private UiComponents.AvatarBadge selfAvatar;
     private JLabel lblUserInfo;
+    private JLabel lblUsernameTag;
     private ChangePasswordDialog activeChangePasswordDialog;
     private UserListPanel userListPanel;
     private JTabbedPane sidebarTabs;
@@ -47,7 +52,8 @@ public class MainFrame extends JFrame {
         FileClientManager.getInstance().setWriter(writer);
 
         updateWindowTitle();
-        setSize(980, 680);
+        setSize(1080, 720);
+        setMinimumSize(new Dimension(860, 580));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
@@ -58,29 +64,87 @@ public class MainFrame extends JFrame {
     private void updateWindowTitle() {
         String fullName = currentUser.has("fullName") ? currentUser.get("fullName").getAsString() : "";
         String username = currentUser.has("username") ? currentUser.get("username").getAsString() : "";
-        setTitle("Hệ thống nhắn tin - " + fullName + " (@" + username + ")");
+        setTitle("ChatNest — " + fullName + " (@" + username + ")");
     }
 
     private void initUI() {
         JPanel mainPanel = new JPanel(new BorderLayout());
+        mainPanel.setBackground(Theme.BG_APP);
 
-        // Header phía trên
-        JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBorder(BorderFactory.createEmptyBorder(10, 15, 10, 15));
-        headerPanel.setBackground(new Color(240, 242, 245));
+        // Thanh tiêu đề phía trên
+        JPanel headerPanel = new JPanel(new BorderLayout(16, 0));
+        headerPanel.setBackground(Theme.BG_SURFACE);
+        headerPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER),
+                BorderFactory.createEmptyBorder(10, 18, 10, 18)));
 
         String fullName = currentUser.get("fullName").getAsString();
         String username = currentUser.get("username").getAsString();
 
-        lblUserInfo = new JLabel("Xin chào, " + fullName + " (@" + username + ")");
-        lblUserInfo.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        // Bên trái header: Logo thương hiệu + thông tin tài khoản hiện tại
+        JPanel leftHeader = new JPanel();
+        leftHeader.setLayout(new BoxLayout(leftHeader, BoxLayout.X_AXIS));
+        leftHeader.setOpaque(false);
 
-        JPanel rightHeaderPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        JLabel lblLogo = new JLabel(Icons.brandLogo(34));
+        JLabel lblBrand = new JLabel("ChatNest");
+        lblBrand.setFont(Theme.fontBold(17));
+        lblBrand.setForeground(Theme.TEXT_PRIMARY);
+
+        JSeparator vSep = new JSeparator(SwingConstants.VERTICAL);
+        vSep.setForeground(Theme.BORDER);
+        vSep.setMaximumSize(new Dimension(1, 26));
+        vSep.setPreferredSize(new Dimension(1, 26));
+
+        selfAvatar = new UiComponents.AvatarBadge(34);
+        selfAvatar.setUser(username, fullName, true, true);
+
+        JPanel userTextBox = new JPanel();
+        userTextBox.setLayout(new BoxLayout(userTextBox, BoxLayout.Y_AXIS));
+        userTextBox.setOpaque(false);
+
+        lblUserInfo = new JLabel(fullName);
+        lblUserInfo.setFont(Theme.fontBold(13));
+        lblUserInfo.setForeground(Theme.TEXT_PRIMARY);
+
+        lblUsernameTag = new JLabel("@" + username + " • Trực tuyến");
+        lblUsernameTag.setFont(Theme.font(11));
+        lblUsernameTag.setForeground(Theme.TEXT_SECONDARY);
+
+        userTextBox.add(lblUserInfo);
+        userTextBox.add(lblUsernameTag);
+
+        leftHeader.add(lblLogo);
+        leftHeader.add(Box.createHorizontalStrut(10));
+        leftHeader.add(lblBrand);
+        leftHeader.add(Box.createHorizontalStrut(16));
+        leftHeader.add(vSep);
+        leftHeader.add(Box.createHorizontalStrut(16));
+        leftHeader.add(selfAvatar);
+        leftHeader.add(Box.createHorizontalStrut(10));
+        leftHeader.add(userTextBox);
+
+        // Bên phải header: các nút thao tác tài khoản
+        JPanel rightHeaderPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         rightHeaderPanel.setOpaque(false);
 
-        JButton btnProfile = new JButton("Hồ sơ cá nhân");
-        JButton btnChangePassword = new JButton("Đổi mật khẩu");
-        JButton btnLogout = new JButton("Đăng xuất");
+        JButton btnProfile = UiComponents.createSecondaryButton("Hồ sơ");
+        btnProfile.setIcon(Icons.user(15, Theme.TEXT_SECONDARY));
+        btnProfile.setIconTextGap(7);
+        btnProfile.setFont(Theme.fontBold(12));
+        btnProfile.setMargin(new Insets(7, 12, 7, 13));
+
+        JButton btnChangePassword = UiComponents.createSecondaryButton("Đổi mật khẩu");
+        btnChangePassword.setIcon(Icons.key(15, Theme.TEXT_SECONDARY));
+        btnChangePassword.setIconTextGap(7);
+        btnChangePassword.setFont(Theme.fontBold(12));
+        btnChangePassword.setMargin(new Insets(7, 12, 7, 13));
+
+        JButton btnLogout = UiComponents.createDangerSoftButton("Đăng xuất");
+        btnLogout.setIcon(Icons.logout(15, Theme.DANGER));
+        btnLogout.setIconTextGap(7);
+        btnLogout.setFont(Theme.fontBold(12));
+        btnLogout.setMargin(new Insets(7, 12, 7, 13));
 
         // Mở hộp thoại hồ sơ cá nhân
         btnProfile.addActionListener(e -> {
@@ -100,7 +164,7 @@ public class MainFrame extends JFrame {
         rightHeaderPanel.add(btnChangePassword);
         rightHeaderPanel.add(btnLogout);
 
-        headerPanel.add(lblUserInfo, BorderLayout.WEST);
+        headerPanel.add(leftHeader, BorderLayout.WEST);
         headerPanel.add(rightHeaderPanel, BorderLayout.EAST);
         mainPanel.add(headerPanel, BorderLayout.NORTH);
 
@@ -115,10 +179,18 @@ public class MainFrame extends JFrame {
 
         // Sidebar có 2 tab: người dùng (chat riêng) và nhóm (chat nhóm)
         sidebarTabs = new JTabbedPane();
-        sidebarTabs.addTab("Người dùng", userListPanel);
-        sidebarTabs.addTab("Nhóm", groupListPanel);
-        sidebarTabs.setPreferredSize(new Dimension(280, 0));
-        mainPanel.add(sidebarTabs, BorderLayout.WEST);
+        sidebarTabs.setFont(Theme.fontBold(13));
+        sidebarTabs.putClientProperty("JTabbedPane.tabWidthMode", "equal");
+        sidebarTabs.putClientProperty("JTabbedPane.hasFullBorder", false);
+        sidebarTabs.addTab("Người dùng", Icons.user(15, Theme.PRIMARY), userListPanel);
+        sidebarTabs.addTab("Nhóm", Icons.users(15, Theme.TEXT_SECONDARY), groupListPanel);
+
+        JPanel sidebarWrapper = new JPanel(new BorderLayout());
+        sidebarWrapper.setBackground(Theme.BG_SURFACE);
+        sidebarWrapper.setPreferredSize(new Dimension(300, 0));
+        sidebarWrapper.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Theme.BORDER));
+        sidebarWrapper.add(sidebarTabs, BorderLayout.CENTER);
+        mainPanel.add(sidebarWrapper, BorderLayout.WEST);
 
         // Vùng giữa: đổi qua lại giữa khung chat riêng và chat nhóm
         privateChatPanel = new PrivateChatPanel();
@@ -138,13 +210,16 @@ public class MainFrame extends JFrame {
 
         CardLayout centerLayout = new CardLayout();
         JPanel centerPanel = new JPanel(centerLayout);
+        centerPanel.setBackground(Theme.BG_CHAT);
         centerPanel.add(privateChatPanel, "PRIVATE");
         centerPanel.add(groupChatPanel, "GROUP");
         mainPanel.add(centerPanel, BorderLayout.CENTER);
 
-        // Đổi tab thì đổi khung chat tương ứng
+        // Đổi tab thì đổi khung chat tương ứng & đồng bộ màu icon tab
         sidebarTabs.addChangeListener(e -> {
             boolean privateSelected = sidebarTabs.getSelectedIndex() == 0;
+            sidebarTabs.setIconAt(0, Icons.user(15, privateSelected ? Theme.PRIMARY : Theme.TEXT_SECONDARY));
+            sidebarTabs.setIconAt(1, Icons.users(15, privateSelected ? Theme.TEXT_SECONDARY : Theme.PRIMARY));
             centerLayout.show(centerPanel, privateSelected ? "PRIVATE" : "GROUP");
             privateChatController.setChatVisible(privateSelected);
         });
@@ -182,7 +257,9 @@ public class MainFrame extends JFrame {
     private void updateUserInfoDisplay() {
         String fullName = currentUser.get("fullName").getAsString();
         String username = currentUser.get("username").getAsString();
-        lblUserInfo.setText("Xin chào, " + fullName + " (@" + username + ")");
+        lblUserInfo.setText(fullName);
+        lblUsernameTag.setText("@" + username + " • Trực tuyến");
+        selfAvatar.setUser(username, fullName, true, true);
         updateWindowTitle();
     }
 

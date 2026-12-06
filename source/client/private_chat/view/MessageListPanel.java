@@ -1,11 +1,13 @@
 package private_chat.view;
 
 import private_chat.model.ChatMessage;
+import ui.Theme;
+import ui.UiComponents;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.List;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -100,8 +102,8 @@ public class MessageListPanel extends JPanel {
     }
 
     // Nút "Xem tin nhắn cũ hơn" luôn nằm đầu danh sách, chỉ hiện khi còn tin cũ
-    private final JButton btnLoadOlder = new JButton("Xem tin nhắn cũ hơn");
-    private final JPanel loadOlderRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 4));
+    private final JButton btnLoadOlder = UiComponents.createSecondaryButton("Xem tin nhắn cũ hơn");
+    private final JPanel loadOlderRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 8));
     private Runnable loadOlderListener = () -> {};
 
     public void setLoadOlderListener(Runnable listener) {
@@ -110,13 +112,15 @@ public class MessageListPanel extends JPanel {
 
     public MessageListPanel() {
         setLayout(new BorderLayout());
+        setBackground(Theme.BG_CHAT);
 
         contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
-        contentPanel.setBackground(new Color(250, 250, 252));
-        contentPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        contentPanel.setBackground(Theme.BG_CHAT);
+        contentPanel.setBorder(BorderFactory.createEmptyBorder(12, 12, 14, 12));
 
-        btnLoadOlder.setFocusPainted(false);
-        btnLoadOlder.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        btnLoadOlder.setFont(Theme.fontBold(12));
+        btnLoadOlder.setForeground(Theme.PRIMARY);
+        btnLoadOlder.setMargin(new Insets(6, 16, 6, 16));
         btnLoadOlder.addActionListener(e -> {
             btnLoadOlder.setEnabled(false);
             btnLoadOlder.setText("Đang tải...");
@@ -129,9 +133,10 @@ public class MessageListPanel extends JPanel {
         // Bọc trong JScrollPane
         scrollPane = new JScrollPane(contentPanel);
         scrollPane.setBorder(null);
+        scrollPane.getViewport().setBackground(Theme.BG_CHAT);
         scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scrollPane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
-        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
+        scrollPane.getVerticalScrollBar().setUnitIncrement(18);
 
         add(scrollPane, BorderLayout.CENTER);
         contentPanel.add(loadOlderRow);
@@ -295,25 +300,15 @@ public class MessageListPanel extends JPanel {
         }
     }
 
-    // Nhãn ngày nằm giữa khung chat
+    // Nhãn ngày dạng pill tinh tế nằm giữa khung chat
     private JPanel createDateSeparator(String text) {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 8));
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 10));
         row.setOpaque(false);
 
-        JLabel lbl = new JLabel(text) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(228, 230, 235));
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
-        lbl.setFont(new Font("Segoe UI", Font.BOLD, 11));
-        lbl.setForeground(new Color(101, 103, 107));
-        lbl.setBorder(BorderFactory.createEmptyBorder(3, 12, 3, 12));
+        UiComponents.PillLabel lbl = new UiComponents.PillLabel(
+                text, Theme.BG_SURFACE, Theme.TEXT_SECONDARY, Theme.BORDER);
+        lbl.setFont(Theme.fontBold(11));
+        lbl.setBorder(BorderFactory.createEmptyBorder(4, 14, 4, 14));
         row.add(lbl);
 
         // Không để BoxLayout kéo giãn hàng này theo chiều cao

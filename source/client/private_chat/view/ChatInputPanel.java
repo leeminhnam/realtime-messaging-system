@@ -2,6 +2,9 @@ package private_chat.view;
 
 import file_notification.audio.VoiceRecordDialog;
 import private_chat.model.ChatMessage;
+import ui.Icons;
+import ui.Theme;
+import ui.UiComponents;
 
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -33,16 +36,16 @@ public class ChatInputPanel extends JPanel {
     }
 
     private final JTextField txtInput = new JTextField();
-    private final JButton btnSend = new JButton("Gửi");
-    private final JButton btnAttach = new JButton("📎");
-    private final JButton btnVoice = new JButton("🎙️");
-    private final JPanel editBar = new JPanel(new BorderLayout(8, 0));
+    private final JButton btnSend;
+    private final JButton btnAttach;
+    private final JButton btnVoice;
+    private final JPanel editBar;
     private final JLabel lblEditInfo = new JLabel();
-    private final JButton btnCancelEdit = new JButton("Hủy");
-    private final JPanel replyBar = new JPanel(new BorderLayout(8, 0));
+    private final JButton btnCancelEdit;
+    private final JPanel replyBar;
     private final JLabel lblReplyHeader = new JLabel();
     private final JLabel lblReplyPreview = new JLabel();
-    private final JButton btnCancelReply = new JButton("Hủy");
+    private final JButton btnCancelReply;
 
     private ChatMessage editingMessage;
     private ChatMessage replyingMessage;
@@ -52,45 +55,38 @@ public class ChatInputPanel extends JPanel {
     private SendVoiceListener sendVoiceListener;
 
     public ChatInputPanel() {
-        setLayout(new BorderLayout(0, 6));
+        setLayout(new BorderLayout(0, 8));
         setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(225, 228, 232)),
-                BorderFactory.createEmptyBorder(10, 14, 10, 14)));
-        setBackground(Color.WHITE);
+                BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER),
+                BorderFactory.createEmptyBorder(10, 16, 12, 16)));
+        setBackground(Theme.BG_SURFACE);
 
-        editBar.setBackground(new Color(235, 245, 255));
-        editBar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 3, 0, 0, new Color(0, 132, 255)),
-                BorderFactory.createEmptyBorder(4, 8, 4, 6)));
-        lblEditInfo.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        lblEditInfo.setForeground(new Color(40, 80, 140));
-        btnCancelEdit.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-        btnCancelEdit.setFocusPainted(false);
-        btnCancelEdit.setMargin(new Insets(1, 8, 1, 8));
-        btnCancelEdit.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        // Thanh thông báo đang chỉnh sửa tin nhắn
+        editBar = createContextBanner();
+        lblEditInfo.setFont(Theme.font(12));
+        lblEditInfo.setForeground(Theme.PRIMARY);
+        btnCancelEdit = UiComponents.createIconButton(Icons.close(13, Theme.TEXT_SECONDARY), "Hủy chỉnh sửa", 26);
         btnCancelEdit.addActionListener(e -> cancelEdit());
         editBar.add(lblEditInfo, BorderLayout.CENTER);
         editBar.add(btnCancelEdit, BorderLayout.EAST);
         editBar.setVisible(false);
 
-        replyBar.setBackground(new Color(242, 246, 252));
-        replyBar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 3, 0, 0, new Color(0, 132, 255)),
-                BorderFactory.createEmptyBorder(4, 8, 4, 6)));
-        lblReplyHeader.setFont(new Font("Segoe UI", Font.BOLD, 11));
-        lblReplyHeader.setForeground(new Color(0, 96, 200));
-        lblReplyPreview.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        lblReplyPreview.setForeground(new Color(80, 86, 96));
+        // Thanh thông báo đang trả lời tin nhắn
+        replyBar = createContextBanner();
+        lblReplyHeader.setFont(Theme.fontBold(11));
+        lblReplyHeader.setForeground(Theme.PRIMARY);
+        lblReplyHeader.setIcon(Icons.reply(13, Theme.PRIMARY));
+        lblReplyHeader.setIconTextGap(6);
+        lblReplyPreview.setFont(Theme.font(12));
+        lblReplyPreview.setForeground(Theme.TEXT_SECONDARY);
         JPanel replyTextBox = new JPanel();
         replyTextBox.setLayout(new BoxLayout(replyTextBox, BoxLayout.Y_AXIS));
         replyTextBox.setOpaque(false);
         replyTextBox.add(lblReplyHeader);
+        replyTextBox.add(Box.createVerticalStrut(1));
         replyTextBox.add(lblReplyPreview);
 
-        btnCancelReply.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-        btnCancelReply.setFocusPainted(false);
-        btnCancelReply.setMargin(new Insets(1, 8, 1, 8));
-        btnCancelReply.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnCancelReply = UiComponents.createIconButton(Icons.close(13, Theme.TEXT_SECONDARY), "Hủy trả lời", 26);
         btnCancelReply.addActionListener(e -> cancelReply());
         replyBar.add(replyTextBox, BorderLayout.CENTER);
         replyBar.add(btnCancelReply, BorderLayout.EAST);
@@ -99,41 +95,35 @@ public class ChatInputPanel extends JPanel {
         JPanel inputRow = new JPanel(new BorderLayout(8, 0));
         inputRow.setOpaque(false);
 
-        // Nút đính kèm và nút ghi âm
+        // Nút đính kèm và nút ghi âm (dùng icon vector sắc nét)
         JPanel leftActionPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         leftActionPanel.setOpaque(false);
 
-        btnAttach.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 18));
-        btnAttach.setToolTipText("Đính kèm tệp, ảnh hoặc video");
-        btnAttach.setFocusPainted(false);
-        btnAttach.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnAttach.setPreferredSize(new Dimension(40, 38));
-
-        btnVoice.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 18));
-        btnVoice.setToolTipText("Ghi âm tin nhắn thoại");
-        btnVoice.setFocusPainted(false);
-        btnVoice.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnVoice.setPreferredSize(new Dimension(40, 38));
+        btnAttach = UiComponents.createIconButton(
+                Icons.paperclip(19, Theme.TEXT_SECONDARY), "Đính kèm tệp, ảnh hoặc video", 40);
+        btnVoice = UiComponents.createIconButton(
+                Icons.microphone(19, Theme.TEXT_SECONDARY), "Ghi âm tin nhắn thoại", 40);
 
         leftActionPanel.add(btnAttach);
         leftActionPanel.add(btnVoice);
 
-        // Ô nhập tin nhắn
-        txtInput.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        // Ô nhập tin nhắn bo tròn sáng sạch
+        txtInput.setFont(Theme.font(13));
+        txtInput.setForeground(Theme.TEXT_PRIMARY);
+        txtInput.setBackground(Theme.BG_APP);
         txtInput.putClientProperty("JTextField.placeholderText", "Nhập tin nhắn... (nhấn Enter để gửi)");
+        txtInput.putClientProperty("FlatLaf.style", "arc: 12; borderWidth: 1; focusWidth: 1");
         txtInput.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(205, 210, 218), 1, true),
-                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+                txtInput.getBorder(),
+                BorderFactory.createEmptyBorder(4, 8, 4, 8)));
+        txtInput.setPreferredSize(new Dimension(0, 40));
 
-        // Nút gửi
-        btnSend.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        btnSend.setBackground(new Color(0, 132, 255));
-        btnSend.setForeground(Color.WHITE);
-        btnSend.setFocusPainted(false);
-        btnSend.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnSend.setPreferredSize(new Dimension(75, 38));
+        // Nút gửi Indigo hiện đại
+        btnSend = UiComponents.createPrimaryButton("Gửi");
+        btnSend.setIcon(Icons.send(14, Color.WHITE));
+        btnSend.setIconTextGap(7);
+        btnSend.setPreferredSize(new Dimension(88, 40));
 
-        // Bấm nút gửi
         btnSend.addActionListener(e -> triggerSend());
 
         // Nhấn Enter trong ô nhập cũng gửi
@@ -152,10 +142,7 @@ public class ChatInputPanel extends JPanel {
             }
         });
 
-        // Nút đính kèm mở menu chọn loại tệp
         btnAttach.addActionListener(e -> showAttachMenu(btnAttach));
-
-        // Nút ghi âm
         btnVoice.addActionListener(e -> openVoiceRecordDialog());
 
         inputRow.add(leftActionPanel, BorderLayout.WEST);
@@ -172,16 +159,38 @@ public class ChatInputPanel extends JPanel {
         add(inputRow, BorderLayout.CENTER);
     }
 
+    private JPanel createContextBanner() {
+        JPanel banner = new JPanel(new BorderLayout(8, 0)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Theme.BG_SELECTED);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+                g2.setColor(Theme.PRIMARY);
+                g2.fillRoundRect(0, 0, 4, getHeight(), 4, 4);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        banner.setOpaque(false);
+        banner.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 8));
+        return banner;
+    }
+
     private void showAttachMenu(Component invoker) {
         JPopupMenu menu = new JPopupMenu();
 
-        JMenuItem itemImage = new JMenuItem("🖼️  Gửi hình ảnh...");
-        JMenuItem itemVideo = new JMenuItem("🎬  Gửi video clip...");
-        JMenuItem itemFile = new JMenuItem("📄  Gửi tệp tin khác...");
+        JMenuItem itemImage = new JMenuItem("Gửi hình ảnh...", Icons.image(16, Theme.PRIMARY));
+        JMenuItem itemVideo = new JMenuItem("Gửi video clip...", Icons.video(16, Theme.PRIMARY));
+        JMenuItem itemFile = new JMenuItem("Gửi tệp tin khác...", Icons.fileDoc(16, Theme.PRIMARY));
 
-        itemImage.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        itemVideo.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        itemFile.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        itemImage.setFont(Theme.font(13));
+        itemVideo.setFont(Theme.font(13));
+        itemFile.setFont(Theme.font(13));
+        itemImage.setIconTextGap(10);
+        itemVideo.setIconTextGap(10);
+        itemFile.setIconTextGap(10);
 
         itemImage.addActionListener(e -> chooseAndSendFile("IMAGE", "Hình ảnh (*.png, *.jpg, *.jpeg, *.gif)", "png", "jpg", "jpeg", "gif", "bmp"));
         itemVideo.addActionListener(e -> chooseAndSendFile("VIDEO", "Video (*.mp4, *.avi, *.mkv, *.mov)", "mp4", "avi", "mkv", "mov", "wmv"));
@@ -192,7 +201,7 @@ public class ChatInputPanel extends JPanel {
         menu.addSeparator();
         menu.add(itemFile);
 
-        menu.show(invoker, 0, -menu.getPreferredSize().height);
+        menu.show(invoker, 0, -menu.getPreferredSize().height - 4);
     }
 
     private void chooseAndSendFile(String fileType, String description, String... extensions) {
@@ -308,7 +317,7 @@ public class ChatInputPanel extends JPanel {
         } else {
             senderLabel = message.getSenderName();
         }
-        lblReplyHeader.setText("↩ Đang trả lời " + senderLabel);
+        lblReplyHeader.setText("Đang trả lời " + senderLabel);
         lblReplyPreview.setText(ChatMessage.formatContentPreview(message.getContent(), 75));
         replyBar.setVisible(true);
         txtInput.requestFocusInWindow();
@@ -346,7 +355,7 @@ public class ChatInputPanel extends JPanel {
             String displayName = (fullName != null && !fullName.trim().isEmpty())
                     ? fullName.trim()
                     : replyingMessage.getSenderName();
-            lblReplyHeader.setText("↩ Đang trả lời " + displayName);
+            lblReplyHeader.setText("Đang trả lời " + displayName);
             revalidate();
             repaint();
         }

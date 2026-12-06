@@ -1,6 +1,9 @@
 package private_chat.view;
 
 import private_chat.model.ChatPartner;
+import ui.Icons;
+import ui.Theme;
+import ui.UiComponents;
 
 import javax.swing.*;
 import java.awt.*;
@@ -8,39 +11,36 @@ import java.awt.*;
 public class ChatHeaderPanel extends JPanel {
     private final JLabel lblFullName = new JLabel();
     private final JLabel lblStatus = new JLabel();
-    private final JLabel lblAvatar = new JLabel();
+    private final UiComponents.AvatarBadge avatar = new UiComponents.AvatarBadge(42);
     private ChatPartner currentPartner;
 
     public ChatHeaderPanel() {
         setLayout(new BorderLayout(12, 0));
         setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(225, 228, 232)),
-                BorderFactory.createEmptyBorder(10, 16, 10, 16)));
-        setBackground(Color.WHITE);
-
-        // Avatar tròn hiện chữ cái đầu của tên
-        lblAvatar.setPreferredSize(new Dimension(42, 42));
-        lblAvatar.setHorizontalAlignment(SwingConstants.CENTER);
-        lblAvatar.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        lblAvatar.setForeground(Color.WHITE);
-        lblAvatar.setOpaque(true);
-        lblAvatar.setBackground(new Color(0, 132, 255));
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER),
+                BorderFactory.createEmptyBorder(11, 20, 11, 20)));
+        setBackground(Theme.BG_SURFACE);
 
         // Thông tin người nhận
         JPanel infoPanel = new JPanel();
         infoPanel.setLayout(new BoxLayout(infoPanel, BoxLayout.Y_AXIS));
         infoPanel.setOpaque(false);
 
-        lblFullName.setFont(new Font("Segoe UI", Font.BOLD, 15));
-        lblFullName.setForeground(new Color(33, 37, 41));
+        lblFullName.setFont(Theme.fontBold(15));
+        lblFullName.setForeground(Theme.TEXT_PRIMARY);
+        lblFullName.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        lblStatus.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        lblStatus.setFont(Theme.font(12));
+        lblStatus.setIconTextGap(6);
+        lblStatus.setAlignmentX(Component.LEFT_ALIGNMENT);
 
+        infoPanel.add(Box.createVerticalGlue());
         infoPanel.add(lblFullName);
         infoPanel.add(Box.createVerticalStrut(2));
         infoPanel.add(lblStatus);
+        infoPanel.add(Box.createVerticalGlue());
 
-        add(lblAvatar, BorderLayout.WEST);
+        add(avatar, BorderLayout.WEST);
         add(infoPanel, BorderLayout.CENTER);
     }
 
@@ -50,17 +50,12 @@ public class ChatHeaderPanel extends JPanel {
         if (partner == null) {
             lblFullName.setText("");
             lblStatus.setText("");
-            lblAvatar.setText("");
+            lblStatus.setIcon(null);
             return;
         }
 
         String displayName = partner.getDisplayName();
         lblFullName.setText(displayName);
-
-        // Hiện chữ cái đầu lên avatar
-        String firstLetter = displayName.isEmpty() ? "?" : displayName.substring(0, 1).toUpperCase();
-        lblAvatar.setText(firstLetter);
-
         updateStatus(partner.getStatus());
     }
 
@@ -70,12 +65,19 @@ public class ChatHeaderPanel extends JPanel {
             currentPartner.setStatus(status);
         }
 
-        if ("ONLINE".equalsIgnoreCase(status)) {
-            lblStatus.setText("● Đang hoạt động");
-            lblStatus.setForeground(new Color(40, 167, 69)); // xanh lá
+        boolean isOnline = "ONLINE".equalsIgnoreCase(status);
+        if (currentPartner != null) {
+            avatar.setUser(currentPartner.getUsername(), currentPartner.getDisplayName(), true, isOnline);
+        }
+
+        if (isOnline) {
+            lblStatus.setIcon(Icons.statusDot(8, Theme.ONLINE));
+            lblStatus.setText("Đang hoạt động");
+            lblStatus.setForeground(Theme.ONLINE);
         } else {
-            lblStatus.setText("● Không hoạt động");
-            lblStatus.setForeground(new Color(130, 130, 130)); // xám
+            lblStatus.setIcon(Icons.statusDot(8, Theme.OFFLINE));
+            lblStatus.setText("Không hoạt động");
+            lblStatus.setForeground(Theme.TEXT_SECONDARY);
         }
     }
 

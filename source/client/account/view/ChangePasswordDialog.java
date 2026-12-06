@@ -1,6 +1,9 @@
 package account.view;
 
 import account.controller.AccountController;
+import ui.Icons;
+import ui.Theme;
+import ui.UiComponents;
 
 import javax.swing.*;
 import java.awt.*;
@@ -17,7 +20,7 @@ public class ChangePasswordDialog extends JDialog {
         super(parent, "Đổi mật khẩu", true);
         this.writer = writer;
 
-        setSize(400, 270);
+        setSize(420, 410);
         setLocationRelativeTo(parent);
         setResizable(false);
 
@@ -25,44 +28,104 @@ public class ChangePasswordDialog extends JDialog {
     }
 
     private void initUI() {
-        JPanel mainPanel = new JPanel(new BorderLayout(10, 12));
-        mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(Theme.BG_SURFACE);
+        root.setBorder(BorderFactory.createEmptyBorder(24, 28, 22, 28));
 
-        JLabel lblTitle = new JLabel("ĐỔI MẬT KHẨU", SwingConstants.CENTER);
-        lblTitle.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        lblTitle.setForeground(new Color(33, 150, 243));
-        mainPanel.add(lblTitle, BorderLayout.NORTH);
+        // Header với biểu tượng khóa tròn dịu
+        JPanel headerPanel = new JPanel();
+        headerPanel.setLayout(new BoxLayout(headerPanel, BoxLayout.Y_AXIS));
+        headerPanel.setOpaque(false);
 
-        JPanel formPanel = new JPanel(new GridLayout(3, 2, 10, 12));
+        JPanel iconCircle = new JPanel(new GridBagLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Theme.BG_SELECTED);
+                g2.fillOval(0, 0, getWidth(), getHeight());
+                g2.dispose();
+            }
+        };
+        iconCircle.setOpaque(false);
+        iconCircle.setPreferredSize(new Dimension(50, 50));
+        iconCircle.setMaximumSize(new Dimension(50, 50));
+        iconCircle.setAlignmentX(Component.CENTER_ALIGNMENT);
+        iconCircle.add(new JLabel(Icons.key(24, Theme.PRIMARY)));
+
+        JLabel lblTitle = new JLabel("Đổi mật khẩu");
+        lblTitle.setFont(Theme.fontBold(18));
+        lblTitle.setForeground(Theme.TEXT_PRIMARY);
+        lblTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JLabel lblSub = new JLabel("Đặt mật khẩu mạnh để bảo vệ tài khoản của bạn");
+        lblSub.setFont(Theme.font(12));
+        lblSub.setForeground(Theme.TEXT_SECONDARY);
+        lblSub.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        headerPanel.add(iconCircle);
+        headerPanel.add(Box.createVerticalStrut(10));
+        headerPanel.add(lblTitle);
+        headerPanel.add(Box.createVerticalStrut(3));
+        headerPanel.add(lblSub);
+        headerPanel.add(Box.createVerticalStrut(18));
+
+        // Form
+        JPanel formPanel = new JPanel();
+        formPanel.setLayout(new BoxLayout(formPanel, BoxLayout.Y_AXIS));
+        formPanel.setOpaque(false);
 
         txtOldPassword = new JPasswordField();
-        txtNewPassword = new JPasswordField();
-        txtConfirmPassword = new JPasswordField();
+        UiComponents.styleTextField(txtOldPassword, "Nhập mật khẩu hiện tại...");
+        txtOldPassword.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        txtOldPassword.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        formPanel.add(new JLabel("Mật khẩu hiện tại:"));
+        txtNewPassword = new JPasswordField();
+        UiComponents.styleTextField(txtNewPassword, "Nhập mật khẩu mới...");
+        txtNewPassword.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        txtNewPassword.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        txtConfirmPassword = new JPasswordField();
+        UiComponents.styleTextField(txtConfirmPassword, "Nhập lại mật khẩu mới...");
+        txtConfirmPassword.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        txtConfirmPassword.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        formPanel.add(UiComponents.createFieldLabel("Mật khẩu hiện tại"));
+        formPanel.add(Box.createVerticalStrut(5));
         formPanel.add(txtOldPassword);
-        formPanel.add(new JLabel("Mật khẩu mới:"));
+        formPanel.add(Box.createVerticalStrut(12));
+
+        formPanel.add(UiComponents.createFieldLabel("Mật khẩu mới"));
+        formPanel.add(Box.createVerticalStrut(5));
         formPanel.add(txtNewPassword);
-        formPanel.add(new JLabel("Xác nhận mật khẩu:"));
+        formPanel.add(Box.createVerticalStrut(12));
+
+        formPanel.add(UiComponents.createFieldLabel("Xác nhận mật khẩu mới"));
+        formPanel.add(Box.createVerticalStrut(5));
         formPanel.add(txtConfirmPassword);
 
-        mainPanel.add(formPanel, BorderLayout.CENTER);
+        // Nút hành động
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        btnPanel.setOpaque(false);
+        btnPanel.setBorder(BorderFactory.createEmptyBorder(18, 0, 0, 0));
 
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 0));
-        JButton btnSave = new JButton("Xác nhận");
-        JButton btnCancel = new JButton("Hủy");
-
-        btnSave.setPreferredSize(new Dimension(100, 32));
-        btnCancel.setPreferredSize(new Dimension(100, 32));
-
-        btnSave.addActionListener(e -> handleChangePassword());
+        JButton btnCancel = UiComponents.createSecondaryButton("Hủy");
+        btnCancel.setPreferredSize(new Dimension(92, 36));
         btnCancel.addActionListener(e -> dispose());
 
-        btnPanel.add(btnSave);
-        btnPanel.add(btnCancel);
-        mainPanel.add(btnPanel, BorderLayout.SOUTH);
+        JButton btnSave = UiComponents.createPrimaryButton("Xác nhận");
+        btnSave.setPreferredSize(new Dimension(112, 36));
+        btnSave.addActionListener(e -> handleChangePassword());
 
-        setContentPane(mainPanel);
+        btnPanel.add(btnCancel);
+        btnPanel.add(btnSave);
+
+        root.add(headerPanel, BorderLayout.NORTH);
+        root.add(formPanel, BorderLayout.CENTER);
+        root.add(btnPanel, BorderLayout.SOUTH);
+
+        getRootPane().setDefaultButton(btnSave);
+        setContentPane(root);
     }
 
     private void handleChangePassword() {
