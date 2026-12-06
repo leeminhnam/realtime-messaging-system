@@ -14,9 +14,14 @@ public class MessageListPanel extends JPanel {
     private final JScrollPane scrollPane;
     private Consumer<ChatMessage> recallListener = ignored -> {};
     private Consumer<ChatMessage> editListener = ignored -> {};
+    private Consumer<ChatMessage> replyListener = ignored -> {};
+    private Consumer<Integer> replyClickListener = ignored -> {};
     private final java.util.Set<Integer> recalledIds = new java.util.HashSet<>();
     private final Map<Integer, String> editedContents = new HashMap<>();
     private final Map<Integer, MessageBubblePanel> bubbles = new HashMap<>();
+    private MessageBubblePanel highlightedBubble;
+    private Timer highlightTimer;
+    private boolean hasMoreMessages = false;
 
     public void updateSenderName(String username, String fullName) {
         for (MessageBubblePanel bubble : bubbles.values()) {
@@ -32,11 +37,24 @@ public class MessageListPanel extends JPanel {
         editListener = listener;
     }
 
+    public void setReplyListener(Consumer<ChatMessage> listener) {
+        replyListener = listener != null ? listener : ignored -> {};
+    }
+
+    public void setReplyClickListener(Consumer<Integer> listener) {
+        replyClickListener = listener != null ? listener : ignored -> {};
+    }
+
     public void recallMessage(int messageId) {
         recalledIds.add(messageId);
         editedContents.remove(messageId);
         MessageBubblePanel bubble = bubbles.get(messageId);
         if (bubble != null) bubble.recall();
+        for (MessageBubblePanel candidate : bubbles.values()) {
+            if (candidate.getReplyToMessageId() == messageId) {
+                candidate.markReplyTargetRecalled();
+            }
+        }
         contentPanel.revalidate();
         contentPanel.repaint();
     }
@@ -46,6 +64,11 @@ public class MessageListPanel extends JPanel {
         editedContents.put(messageId, newContent);
         MessageBubblePanel bubble = bubbles.get(messageId);
         if (bubble != null) bubble.edit(newContent);
+        for (MessageBubblePanel candidate : bubbles.values()) {
+            if (candidate.getReplyToMessageId() == messageId) {
+                candidate.updateReplyTargetContent(newContent);
+            }
+        }
         contentPanel.revalidate();
         contentPanel.repaint();
     }
@@ -56,7 +79,15 @@ public class MessageListPanel extends JPanel {
         } else if (editedContents.containsKey(msg.getId())) {
             msg.edit(editedContents.get(msg.getId()));
         }
-        MessageBubblePanel bubble = new MessageBubblePanel(msg, showSenderName, recallListener, editListener);
+        if (!msg.isRecalled() && msg.hasReply()) {
+            if (recalledIds.contains(msg.getReplyToMessageId())) {
+                msg.markReplyTargetRecalled();
+            } else if (editedContents.containsKey(msg.getReplyToMessageId())) {
+                msg.updateReplyTargetContent(editedContents.get(msg.getReplyToMessageId()));
+            }
+        }
+        MessageBubblePanel bubble = new MessageBubblePanel(
+                msg, showSenderName, recallListener, editListener, replyListener, replyClickListener);
         bubbles.put(msg.getId(), bubble);
         return bubble;
     }
@@ -186,6 +217,7 @@ public class MessageListPanel extends JPanel {
     }
 
     private void resetMessages() {
+        clearHighlight();
         bubbles.clear();
         contentPanel.removeAll();
         contentPanel.add(loadOlderRow);
@@ -199,9 +231,53 @@ public class MessageListPanel extends JPanel {
 
     // Hiện hoặc ẩn nút tải tin cũ, đồng thời đưa nút về trạng thái bấm được
     private void setHasMore(boolean hasMore) {
+        hasMoreMessages = hasMore;
         loadOlderRow.setVisible(hasMore);
         btnLoadOlder.setEnabled(true);
         btnLoadOlder.setText("Xem tin nhắn cũ hơn");
+    }
+
+    public boolean hasMoreMessages() {
+        return hasMoreMessages;
+    }
+
+    public boolean containsMessage(int messageId) {
+        return bubbles.containsKey(messageId);
+    }
+
+    // Cuộn tới tin nhắn theo ID và làm nổi bật tạm thời; trả về false nếu tin chưa được tải vào danh sách
+    public boolean scrollToMessage(int messageId) {
+        MessageBubblePanel bubble = bubbles.get(messageId);
+        if (bubble == null) {
+            return false;
+        }
+        clearHighlight();
+        highlightedBubble = bubble;
+        bubble.setHighlighted(true);
+
+        SwingUtilities.invokeLater(() -> {
+            Rectangle bounds = bubble.getBounds();
+            JViewport viewport = scrollPane.getViewport();
+            int targetY = Math.max(0, bounds.y - Math.max(0, (viewport.getHeight() - bounds.height) / 2));
+            JScrollBar vertical = scrollPane.getVerticalScrollBar();
+            vertical.setValue(Math.min(targetY, vertical.getMaximum()));
+        });
+
+        highlightTimer = new Timer(1800, e -> clearHighlight());
+        highlightTimer.setRepeats(false);
+        highlightTimer.start();
+        return true;
+    }
+
+    private void clearHighlight() {
+        if (highlightTimer != null) {
+            highlightTimer.stop();
+            highlightTimer = null;
+        }
+        if (highlightedBubble != null) {
+            highlightedBubble.setHighlighted(false);
+            highlightedBubble = null;
+        }
     }
 
     // Sang ngày khác so với tin trước thì chèn vạch ngăn ghi ngày, rồi mới thêm bong bóng

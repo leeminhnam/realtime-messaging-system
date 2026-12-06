@@ -9,11 +9,23 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MessageDAO {
+    private static final String SELECT_MESSAGE = "SELECT m.id, m.conversation_id, m.sender_username, m.content, m.sent_at, "
+            + "m.is_read, m.is_recalled, m.is_edited, m.reply_to_message_id, "
+            + "r.sender_username AS reply_sender_username, ru.full_name AS reply_sender_full_name, "
+            + "r.content AS reply_content, r.is_recalled AS reply_is_recalled "
+            + "FROM messages m "
+            + "LEFT JOIN messages r ON r.id = m.reply_to_message_id "
+            + "LEFT JOIN users ru ON ru.username = r.sender_username ";
 
     // Lưu tin và cập nhật updated_at của hội thoại
     public static Message saveMessage(int conversationId, String senderUsername, String content) {
-        String insertSQL = "INSERT INTO messages(conversation_id, sender_username, content, sent_at) "
-                + "VALUES(?, ?, ?, datetime('now', 'localtime'))";
+        return saveMessage(conversationId, senderUsername, content, null);
+    }
+
+    // Lưu tin (có thể kèm reply_to_message_id) và cập nhật updated_at của hội thoại
+    public static Message saveMessage(int conversationId, String senderUsername, String content, Integer replyToMessageId) {
+        String insertSQL = "INSERT INTO messages(conversation_id, sender_username, content, sent_at, reply_to_message_id) "
+                + "VALUES(?, ?, ?, datetime('now', 'localtime'), ?)";
 
         try (Connection conn = DatabaseManager.getConnection();
                 PreparedStatement pstmt = conn.prepareStatement(insertSQL, Statement.RETURN_GENERATED_KEYS)) {
@@ -21,6 +33,11 @@ public class MessageDAO {
             pstmt.setInt(1, conversationId);
             pstmt.setString(2, senderUsername);
             pstmt.setString(3, content);
+            if (replyToMessageId != null && replyToMessageId > 0) {
+                pstmt.setInt(4, replyToMessageId);
+            } else {
+                pstmt.setNull(4, Types.INTEGER);
+            }
 
             int affected = pstmt.executeUpdate();
             if (affected > 0) {
@@ -44,8 +61,7 @@ public class MessageDAO {
 
     // Lấy tin nhắn theo id
     public static Message getMessageById(int id) {
-        String sql = "SELECT id, conversation_id, sender_username, content, sent_at, is_read, is_recalled, is_edited "
-                + "FROM messages WHERE id = ?";
+        String sql = SELECT_MESSAGE + "WHERE m.id = ?";
 
         try (Connection conn = DatabaseManager.getConnection();
                 PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -53,15 +69,7 @@ public class MessageDAO {
             pstmt.setInt(1, id);
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
-                    return new Message(
-                            rs.getInt("id"),
-                            rs.getInt("conversation_id"),
-                            rs.getString("sender_username"),
-                            rs.getString("content"),
-                            rs.getString("sent_at"),
-                            rs.getInt("is_read") == 1,
-                            rs.getInt("is_recalled") == 1,
-                            rs.getInt("is_edited") == 1);
+                    return readMessage(rs);
                 }
             }
         } catch (SQLException e) {
@@ -81,11 +89,10 @@ public class MessageDAO {
         int upperId = beforeId > 0 ? beforeId : Integer.MAX_VALUE;
 
         String sql = "SELECT * FROM ("
-                + "  SELECT id, conversation_id, sender_username, content, sent_at, is_read, is_recalled, is_edited "
-                + "  FROM messages "
-                + "  WHERE conversation_id = ? AND id < ? "
-                + "  ORDER BY id DESC "
-                + "  LIMIT ?"
+                + SELECT_MESSAGE
+                + "WHERE m.conversation_id = ? AND m.id < ? "
+                + "ORDER BY m.id DESC "
+                + "LIMIT ?"
                 + ") sub ORDER BY id ASC";
 
         try (Connection conn = DatabaseManager.getConnection();
@@ -97,21 +104,50 @@ public class MessageDAO {
 
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
-                    list.add(new Message(
-                            rs.getInt("id"),
-                            rs.getInt("conversation_id"),
-                            rs.getString("sender_username"),
-                            rs.getString("content"),
-                            rs.getString("sent_at"),
-                            rs.getInt("is_read") == 1,
-                            rs.getInt("is_recalled") == 1,
-                            rs.getInt("is_edited") == 1));
+                    list.add(readMessage(rs));
                 }
             }
         } catch (SQLException e) {
             System.err.println("[MessageDAO] Lỗi lấy tin nhắn theo conversationId: " + e.getMessage());
         }
         return list;
+    }
+
+    private static Message readMessage(ResultSet rs) throws SQLException {
+        boolean isRecalled = rs.getInt("is_recalled") == 1;
+        int rawReplyId = rs.getInt("reply_to_message_id");
+        Integer replyToMessageId = (!isRecalled && !rs.wasNull() && rawReplyId > 0) ? rawReplyId : null;
+        String replySender = null;
+        String replySenderFullName = null;
+        String replyContent = null;
+        Boolean replyRecalled = null;
+        if (replyToMessageId != null) {
+            replySender = rs.getString("reply_sender_username");
+            String fullName = rs.getString("reply_sender_full_name");
+            replySenderFullName = (fullName != null && !fullName.isEmpty()) ? fullName : replySender;
+            boolean parentMissing = replySender == null;
+            boolean parentRecalled = parentMissing || rs.getInt("reply_is_recalled") == 1;
+            replyRecalled = parentRecalled;
+            replyContent = parentRecalled ? "" : rs.getString("reply_content");
+            if (replySender == null) {
+                replySender = "";
+                replySenderFullName = "";
+            }
+        }
+        return new Message(
+                rs.getInt("id"),
+                rs.getInt("conversation_id"),
+                rs.getString("sender_username"),
+                rs.getString("content"),
+                rs.getString("sent_at"),
+                rs.getInt("is_read") == 1,
+                isRecalled,
+                rs.getInt("is_edited") == 1,
+                replyToMessageId,
+                replySender,
+                replySenderFullName,
+                replyContent,
+                replyRecalled);
     }
 
     // Lịch sử giữa hai người, chưa có hội thoại thì tạo

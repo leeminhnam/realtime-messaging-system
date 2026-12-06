@@ -22,8 +22,12 @@ public class MessageBubblePanel extends JPanel {
     private final ChatMessage message;
     private final Consumer<ChatMessage> recallListener;
     private final Consumer<ChatMessage> editListener;
+    private final Consumer<ChatMessage> replyListener;
+    private final Consumer<Integer> replyClickListener;
     private JLabel lblSender;
+    private JLabel lblReplySender;
     private boolean playingAudio;
+    private boolean highlighted;
     private ImageViewerDialog imageViewer;
 
     public MessageBubblePanel(ChatMessage msg) {
@@ -31,19 +35,27 @@ public class MessageBubblePanel extends JPanel {
     }
 
     public MessageBubblePanel(ChatMessage msg, boolean showSender) {
-        this(msg, showSender, ignored -> {}, ignored -> {});
+        this(msg, showSender, ignored -> {}, ignored -> {}, ignored -> {}, ignored -> {});
     }
 
     public MessageBubblePanel(ChatMessage msg, boolean showSender, Consumer<ChatMessage> recallListener) {
-        this(msg, showSender, recallListener, ignored -> {});
+        this(msg, showSender, recallListener, ignored -> {}, ignored -> {}, ignored -> {});
     }
 
     public MessageBubblePanel(ChatMessage msg, boolean showSender,
             Consumer<ChatMessage> recallListener, Consumer<ChatMessage> editListener) {
+        this(msg, showSender, recallListener, editListener, ignored -> {}, ignored -> {});
+    }
+
+    public MessageBubblePanel(ChatMessage msg, boolean showSender,
+            Consumer<ChatMessage> recallListener, Consumer<ChatMessage> editListener,
+            Consumer<ChatMessage> replyListener, Consumer<Integer> replyClickListener) {
         this.showSender = showSender;
         this.message = msg;
-        this.recallListener = recallListener;
-        this.editListener = editListener;
+        this.recallListener = recallListener != null ? recallListener : ignored -> {};
+        this.editListener = editListener != null ? editListener : ignored -> {};
+        this.replyListener = replyListener != null ? replyListener : ignored -> {};
+        this.replyClickListener = replyClickListener != null ? replyClickListener : ignored -> {};
         setOpaque(false);
         setLayout(new FlowLayout(msg.isMine() ? FlowLayout.RIGHT : FlowLayout.LEFT, 16, 4));
         render();
@@ -51,6 +63,29 @@ public class MessageBubblePanel extends JPanel {
 
     public int getMessageId() {
         return message.getId();
+    }
+
+    public int getReplyToMessageId() {
+        return message.getReplyToMessageId();
+    }
+
+    public void setHighlighted(boolean highlighted) {
+        if (this.highlighted != highlighted) {
+            this.highlighted = highlighted;
+            repaint();
+        }
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        if (highlighted) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(new Color(255, 243, 196));
+            g2.fillRoundRect(4, 0, Math.max(0, getWidth() - 8), getHeight(), 12, 12);
+            g2.dispose();
+        }
+        super.paintComponent(g);
     }
 
     public void recall() {
@@ -75,18 +110,52 @@ public class MessageBubblePanel extends JPanel {
     }
 
     public void updateSenderName(String username, String fullName) {
+        if (username == null) return;
+        boolean updated = false;
         if (username.equalsIgnoreCase(message.getSender())) {
             message.setSenderName(fullName);
             if (lblSender != null) {
                 lblSender.setText(message.getSenderName());
-                revalidate();
-                repaint();
+                updated = true;
             }
         }
+        if (message.hasReply() && !message.isReplyToMine()
+                && username.equalsIgnoreCase(message.getReplyToSender())) {
+            message.setReplyToSenderName(fullName);
+            if (lblReplySender != null) {
+                lblReplySender.setText("↩ " + message.getReplyToDisplaySender());
+                updated = true;
+            }
+        }
+        if (updated) {
+            revalidate();
+            repaint();
+        }
+    }
+
+    public void markReplyTargetRecalled() {
+        if (message.isRecalled() || !message.hasReply()) return;
+        message.markReplyTargetRecalled();
+        removeAll();
+        setComponentPopupMenu(null);
+        render();
+        revalidate();
+        repaint();
+    }
+
+    public void updateReplyTargetContent(String newContent) {
+        if (message.isRecalled() || !message.hasReply() || message.isReplyToRecalled()) return;
+        message.updateReplyTargetContent(newContent);
+        removeAll();
+        setComponentPopupMenu(null);
+        render();
+        revalidate();
+        repaint();
     }
 
     private void render() {
         lblSender = null;
+        lblReplySender = null;
         if (message.isRecalled()) {
             add(createTextBubble(message, message.isMine()));
             return;
@@ -96,16 +165,21 @@ public class MessageBubblePanel extends JPanel {
         add(isMedia
                 ? createMediaBubble(message, media, message.isMine())
                 : createTextBubble(message, message.isMine()));
-        if (message.isMine() && message.getId() > 0) {
+        if (message.getId() > 0) {
             JPopupMenu menu = new JPopupMenu();
-            if (!isMedia) {
-                JMenuItem editItem = new JMenuItem("Chỉnh sửa");
-                editItem.addActionListener(e -> editListener.accept(message));
-                menu.add(editItem);
+            JMenuItem replyItem = new JMenuItem("Trả lời");
+            replyItem.addActionListener(e -> replyListener.accept(message));
+            menu.add(replyItem);
+            if (message.isMine()) {
+                if (!isMedia) {
+                    JMenuItem editItem = new JMenuItem("Chỉnh sửa");
+                    editItem.addActionListener(e -> editListener.accept(message));
+                    menu.add(editItem);
+                }
+                JMenuItem recallItem = new JMenuItem("Thu hồi");
+                recallItem.addActionListener(e -> recallListener.accept(message));
+                menu.add(recallItem);
             }
-            JMenuItem recallItem = new JMenuItem("Thu hồi");
-            recallItem.addActionListener(e -> recallListener.accept(message));
-            menu.add(recallItem);
             installPopupMenu(this, menu);
         }
     }
@@ -159,10 +233,18 @@ public class MessageBubblePanel extends JPanel {
             lblSender = new JLabel(msg.getSenderName());
             lblSender.setFont(new Font("Segoe UI", Font.BOLD, 11));
             lblSender.setForeground(new Color(0, 100, 200));
+            lblSender.setAlignmentX(Component.LEFT_ALIGNMENT);
             bubbleBox.add(lblSender);
             bubbleBox.add(Box.createVerticalStrut(2));
         }
 
+        // Khối trích dẫn tin nhắn gốc nếu đang trả lời
+        if (!msg.isRecalled() && msg.hasReply()) {
+            bubbleBox.add(createReplyQuotePanel(msg, isMine, false));
+            bubbleBox.add(Box.createVerticalStrut(5));
+        }
+
+        lblContent.setAlignmentX(Component.LEFT_ALIGNMENT);
         bubbleBox.add(lblContent);
         if (!metaStr.isEmpty()) {
             bubbleBox.add(Box.createVerticalStrut(3));
@@ -170,6 +252,68 @@ public class MessageBubblePanel extends JPanel {
         }
 
         return bubbleBox;
+    }
+
+    // Khối trích dẫn tin nhắn gốc, bấm chuột trái để cuộn tới tin nhắn được trả lời
+    private JPanel createReplyQuotePanel(ChatMessage msg, boolean isMine, boolean isMediaCard) {
+        boolean darkSurface = isMine && !isMediaCard;
+        Color bgColor = darkSurface
+                ? new Color(255, 255, 255, 42)
+                : (isMine ? new Color(216, 232, 250) : new Color(226, 230, 236));
+        Color barColor = darkSurface ? new Color(255, 255, 255, 220) : new Color(0, 132, 255);
+        Color titleColor = darkSurface ? Color.WHITE : new Color(0, 96, 200);
+        Color previewColor = darkSurface ? new Color(232, 242, 255) : new Color(75, 82, 92);
+
+        JPanel quotePanel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(bgColor);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                g2.setColor(barColor);
+                g2.fillRoundRect(0, 0, 3, getHeight(), 3, 3);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        quotePanel.setOpaque(false);
+        quotePanel.setLayout(new BoxLayout(quotePanel, BoxLayout.Y_AXIS));
+        quotePanel.setBorder(BorderFactory.createEmptyBorder(4, 9, 4, 8));
+        quotePanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        quotePanel.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        quotePanel.setToolTipText("Bấm để đi tới tin nhắn gốc");
+
+        lblReplySender = new JLabel("↩ " + msg.getReplyToDisplaySender());
+        lblReplySender.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        lblReplySender.setForeground(titleColor);
+        lblReplySender.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        String previewText = msg.getReplyPreviewText(60);
+        JLabel lblReplyPreview = new JLabel(msg.isReplyToRecalled()
+                ? "<html><i>" + escapeHtml(previewText) + "</i></html>"
+                : previewText);
+        lblReplyPreview.setFont(new Font("Segoe UI", msg.isReplyToRecalled() ? Font.ITALIC : Font.PLAIN, 11));
+        lblReplyPreview.setForeground(previewColor);
+        lblReplyPreview.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        quotePanel.add(lblReplySender);
+        quotePanel.add(Box.createVerticalStrut(1));
+        quotePanel.add(lblReplyPreview);
+
+        MouseAdapter jumpAdapter = new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e) && msg.getReplyToMessageId() > 0) {
+                    replyClickListener.accept(msg.getReplyToMessageId());
+                }
+            }
+        };
+        quotePanel.addMouseListener(jumpAdapter);
+        lblReplySender.addMouseListener(jumpAdapter);
+        lblReplyPreview.addMouseListener(jumpAdapter);
+
+        return quotePanel;
     }
 
     // Bong bóng cho tệp: ảnh, ghi âm, video hoặc tài liệu
@@ -192,6 +336,28 @@ public class MessageBubblePanel extends JPanel {
         };
         card.setOpaque(false);
         card.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+
+        boolean hasHeaderSender = showSender && !isMine;
+        boolean hasReplyQuote = !msg.isRecalled() && msg.hasReply();
+        if (hasHeaderSender || hasReplyQuote) {
+            JPanel topBox = new JPanel();
+            topBox.setLayout(new BoxLayout(topBox, BoxLayout.Y_AXIS));
+            topBox.setOpaque(false);
+            if (hasHeaderSender) {
+                lblSender = new JLabel(msg.getSenderName());
+                lblSender.setFont(new Font("Segoe UI", Font.BOLD, 11));
+                lblSender.setForeground(new Color(0, 100, 200));
+                lblSender.setAlignmentX(Component.LEFT_ALIGNMENT);
+                topBox.add(lblSender);
+                if (hasReplyQuote) {
+                    topBox.add(Box.createVerticalStrut(3));
+                }
+            }
+            if (hasReplyQuote) {
+                topBox.add(createReplyQuotePanel(msg, isMine, true));
+            }
+            card.add(topBox, BorderLayout.NORTH);
+        }
 
         if (media.isImage()) {
             buildImageCard(card, media);

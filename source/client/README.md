@@ -71,8 +71,8 @@ Máy chạy server cần mở cổng 8888 trên tường lửa.
 2. **Cửa sổ chính** (`MainFrame`):
    - Thanh bên có hai tab **Người dùng** và **Nhóm**. Tab Người dùng hiện trạng thái online/offline và số tin chưa đọc của từng người.
    - Góc trên có nút **Hồ sơ cá nhân** (đổi họ tên, avatar), **Đổi mật khẩu** và **Đăng xuất**.
-3. **Chat 1-1**: chọn một người trong danh sách, gõ tin và gửi. Tin nhắn hiện dạng bong bóng, có dấu phân cách theo ngày, trạng thái đã đọc và tải thêm tin cũ. Bấm chuột phải vào tin nhắn của mình để chỉnh sửa (tin văn bản) hoặc thu hồi.
-4. **Chat nhóm**: ở tab Nhóm, tạo nhóm mới (chọn ít nhất 2 người khác). Trưởng nhóm thêm/xóa thành viên, chuyển quyền hoặc giải tán nhóm trong hộp thoại **Thành viên**. Thành viên thường có thể rời nhóm; hỗ trợ chỉnh sửa tin nhắn văn bản và thu hồi tin nhắn của mình.
+3. **Chat 1-1**: chọn một người trong danh sách, gõ tin và gửi. Tin nhắn hiện dạng bong bóng, có dấu phân cách theo ngày, trạng thái đã đọc và tải thêm tin cũ. Bấm chuột phải vào tin nhắn để **Trả lời** (cả tin chữ lẫn tệp), chỉnh sửa (tin văn bản của mình) hoặc thu hồi (tin của mình); bấm chuột trái vào khối trích dẫn trên tin trả lời để nhảy tới tin gốc.
+4. **Chat nhóm**: ở tab Nhóm, tạo nhóm mới (chọn ít nhất 2 người khác). Trưởng nhóm thêm/xóa thành viên, chuyển quyền hoặc giải tán nhóm trong hộp thoại **Thành viên**. Thành viên thường có thể rời nhóm; hỗ trợ trả lời tin nhắn (chữ và tệp), chỉnh sửa tin nhắn văn bản và thu hồi tin nhắn của mình.
 5. **Gửi tệp** (cả chat 1-1 và nhóm):
    - Nút đính kèm: chọn ảnh, video hoặc tài liệu (tối đa **20 MB**).
    - Nút micro: thu âm rồi gửi tin nhắn thoại.
