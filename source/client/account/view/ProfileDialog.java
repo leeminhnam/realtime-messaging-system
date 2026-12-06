@@ -21,11 +21,12 @@ public class ProfileDialog extends JDialog {
         this.writer = writer;
         this.currentUser = currentUser;
 
-        setSize(410, 360);
-        setLocationRelativeTo(parent);
         setResizable(false);
 
         initUI();
+        pack();
+        setSize(Math.max(420, getWidth()), getHeight());
+        setLocationRelativeTo(parent);
     }
 
     private void initUI() {
@@ -72,12 +73,10 @@ public class ProfileDialog extends JDialog {
         txtUsername.setEditable(false);
         txtUsername.setBackground(Theme.BG_SUBTLE);
         txtUsername.setForeground(Theme.TEXT_SECONDARY);
-        txtUsername.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         txtUsername.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         txtFullName = new JTextField(fullName);
         UiComponents.styleTextField(txtFullName, "Nhập họ và tên...");
-        txtFullName.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         txtFullName.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         formPanel.add(UiComponents.createFieldLabel("Tên đăng nhập"));
@@ -89,7 +88,7 @@ public class ProfileDialog extends JDialog {
         formPanel.add(txtFullName);
 
         // Nút hành động
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
         btnPanel.setOpaque(false);
         btnPanel.setBorder(BorderFactory.createEmptyBorder(18, 0, 0, 0));
 

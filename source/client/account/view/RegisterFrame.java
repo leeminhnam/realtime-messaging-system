@@ -22,12 +22,13 @@ public class RegisterFrame extends JFrame {
         this.port = port;
 
         setTitle("ChatNest - Đăng ký tài khoản");
-        setSize(440, 560);
-        setLocationRelativeTo(null);
         setResizable(false);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
         initUI();
+        pack();
+        setSize(Math.max(440, getWidth()), getHeight());
+        setLocationRelativeTo(null);
     }
 
     private void initUI() {
@@ -67,22 +68,18 @@ public class RegisterFrame extends JFrame {
 
         txtFullName = new JTextField();
         UiComponents.styleTextField(txtFullName, "Ví dụ: Nguyễn Văn A");
-        txtFullName.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         txtFullName.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         txtUsername = new JTextField();
         UiComponents.styleTextField(txtUsername, "Ví dụ: nguyenvana");
-        txtUsername.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         txtUsername.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         txtPassword = new JPasswordField();
         UiComponents.styleTextField(txtPassword, "Nhập mật khẩu...");
-        txtPassword.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         txtPassword.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         txtConfirmPassword = new JPasswordField();
         UiComponents.styleTextField(txtConfirmPassword, "Nhập lại mật khẩu...");
-        txtConfirmPassword.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         txtConfirmPassword.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         formPanel.add(UiComponents.createFieldLabel("Họ và tên"));

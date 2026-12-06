@@ -112,10 +112,8 @@ public class ChatInputPanel extends JPanel {
         txtInput.setForeground(Theme.TEXT_PRIMARY);
         txtInput.setBackground(Theme.BG_APP);
         txtInput.putClientProperty("JTextField.placeholderText", "Nhập tin nhắn... (nhấn Enter để gửi)");
-        txtInput.putClientProperty("FlatLaf.style", "arc: 12; borderWidth: 1; focusWidth: 1");
-        txtInput.setBorder(BorderFactory.createCompoundBorder(
-                txtInput.getBorder(),
-                BorderFactory.createEmptyBorder(4, 8, 4, 8)));
+        txtInput.putClientProperty("FlatLaf.style", "arc: 12; borderWidth: 1; focusWidth: 2");
+        txtInput.setMargin(new Insets(6, 12, 6, 12));
         txtInput.setPreferredSize(new Dimension(0, 40));
 
         // Nút gửi Indigo hiện đại

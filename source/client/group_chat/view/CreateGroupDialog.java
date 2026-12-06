@@ -122,7 +122,7 @@ public class CreateGroupDialog extends JDialog {
         JButton btnCreate = UiComponents.createPrimaryButton("Tạo nhóm");
         btnCreate.setPreferredSize(new Dimension(118, 38));
 
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
         buttonPanel.setOpaque(false);
         buttonPanel.add(btnCancel);
         buttonPanel.add(btnCreate);

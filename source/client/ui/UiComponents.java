@@ -249,11 +249,11 @@ public final class UiComponents {
         field.setForeground(Theme.TEXT_PRIMARY);
         field.setBackground(Theme.BG_SURFACE);
         field.putClientProperty("JTextField.placeholderText", placeholder);
-        field.putClientProperty("FlatLaf.style", "arc: 10; borderWidth: 1; focusWidth: 1");
-        field.setBorder(BorderFactory.createCompoundBorder(
-                field.getBorder(),
-                BorderFactory.createEmptyBorder(4, 6, 4, 6)));
-        field.setPreferredSize(new Dimension(0, 40));
+        field.putClientProperty("FlatLaf.style", "arc: 10; borderWidth: 1; focusWidth: 2");
+        field.setMargin(new Insets(6, 10, 6, 10));
+        field.setPreferredSize(new Dimension(340, 40));
+        field.setMinimumSize(new Dimension(200, 40));
+        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
     }
 
     /** Màn hình chờ trang nhã khi chưa chọn hội thoại hoặc nhóm. */

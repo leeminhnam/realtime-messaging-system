@@ -32,11 +32,12 @@ public class VoiceRecordDialog extends JDialog {
         super(parent, "Ghi âm tin nhắn thoại", true);
         this.callback = callback;
 
-        setSize(400, 275);
-        setLocationRelativeTo(parent);
         setResizable(false);
 
         initUI();
+        pack();
+        setSize(Math.max(400, getWidth()), getHeight());
+        setLocationRelativeTo(parent);
         startRecording();
     }
 

@@ -34,11 +34,12 @@ public class LoginFrame extends JFrame {
 
         setTitle("ChatNest - Đăng nhập");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(430, 460);
-        setLocationRelativeTo(null);
         setResizable(false);
 
         initUI();
+        pack();
+        setSize(Math.max(430, getWidth()), getHeight());
+        setLocationRelativeTo(null);
     }
 
     private void initUI() {
@@ -96,8 +97,9 @@ public class LoginFrame extends JFrame {
         formPanel.add(Box.createVerticalStrut(22));
 
         btnLogin = UiComponents.createPrimaryButton("Đăng nhập");
+        btnLogin.setMinimumSize(new Dimension(120, 42));
         btnLogin.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
-        btnLogin.setPreferredSize(new Dimension(0, 42));
+        btnLogin.setPreferredSize(new Dimension(340, 42));
         btnLogin.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnLogin.addActionListener(e -> handleLogin());
         formPanel.add(btnLogin);

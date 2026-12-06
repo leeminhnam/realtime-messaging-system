@@ -20,11 +20,12 @@ public class ChangePasswordDialog extends JDialog {
         super(parent, "Đổi mật khẩu", true);
         this.writer = writer;
 
-        setSize(420, 410);
-        setLocationRelativeTo(parent);
         setResizable(false);
 
         initUI();
+        pack();
+        setSize(Math.max(420, getWidth()), getHeight());
+        setLocationRelativeTo(parent);
     }
 
     private void initUI() {
@@ -77,17 +78,14 @@ public class ChangePasswordDialog extends JDialog {
 
         txtOldPassword = new JPasswordField();
         UiComponents.styleTextField(txtOldPassword, "Nhập mật khẩu hiện tại...");
-        txtOldPassword.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         txtOldPassword.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         txtNewPassword = new JPasswordField();
         UiComponents.styleTextField(txtNewPassword, "Nhập mật khẩu mới...");
-        txtNewPassword.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         txtNewPassword.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         txtConfirmPassword = new JPasswordField();
         UiComponents.styleTextField(txtConfirmPassword, "Nhập lại mật khẩu mới...");
-        txtConfirmPassword.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         txtConfirmPassword.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         formPanel.add(UiComponents.createFieldLabel("Mật khẩu hiện tại"));
@@ -105,7 +103,7 @@ public class ChangePasswordDialog extends JDialog {
         formPanel.add(txtConfirmPassword);
 
         // Nút hành động
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
         btnPanel.setOpaque(false);
         btnPanel.setBorder(BorderFactory.createEmptyBorder(18, 0, 0, 0));
 
