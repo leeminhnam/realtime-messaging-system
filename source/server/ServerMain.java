@@ -23,7 +23,7 @@ public class ServerMain {
     public static final int PORT = 8888;
     private static final ExecutorService threadPool = Executors.newCachedThreadPool();
 
-    // username -> luồng ghi của các Client đang online
+    // Luồng ghi của các Client đang online
     public static final Map<String, PrintWriter> onlineClients = new ConcurrentHashMap<>();
 
     public static void main(String[] args) {

@@ -45,7 +45,6 @@ public class MessageDAO {
                     if (rs.next()) {
                         int generatedId = rs.getInt(1);
 
-                        // Cập nhật updated_at của conversation
                         ConversationDAO.updateLastActivity(conversationId);
 
                         return getMessageById(generatedId);
@@ -83,7 +82,7 @@ public class MessageDAO {
         return getMessagesByConversationId(conversationId, 0, limit);
     }
 
-    // Lấy N tin ngay trước tin beforeId (beforeId <= 0 là lấy tin mới nhất), trả về theo thứ tự cũ đến mới
+    // Lấy N tin ngay trước tin beforeId, trả về theo thứ tự cũ đến mới
     public static List<Message> getMessagesByConversationId(int conversationId, int beforeId, int limit) {
         List<Message> list = new ArrayList<>();
         int upperId = beforeId > 0 ? beforeId : Integer.MAX_VALUE;

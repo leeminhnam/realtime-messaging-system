@@ -121,7 +121,6 @@ public class PrivateChatHandler {
             return;
         }
 
-        // Dữ liệu gói tin nhắn
         JsonObject msgData = new JsonObject();
         msgData.addProperty("id", savedMsg.getId());
         msgData.addProperty("conversationId", savedMsg.getConversationId());
@@ -131,20 +130,17 @@ public class PrivateChatHandler {
         msgData.addProperty("sentAt", savedMsg.getSentAt());
         appendReplyFields(msgData, savedMsg);
 
-        // Phản hồi người gửi
         sendResponse(senderWriter, "SEND_PRIVATE_MESSAGE_RESPONSE", "SUCCESS", "Gửi tin nhắn thành công!", msgData);
 
         // Người nhận đang online thì đẩy tin và thông báo luôn
         PrintWriter receiverWriter = findWriter(onlineClients, receiverUsername);
         if (receiverWriter != null) {
-            // Gửi tin vào khung chat
             JsonObject receivePacket = new JsonObject();
             receivePacket.addProperty("action", "RECEIVE_PRIVATE_MESSAGE");
             receivePacket.addProperty("status", "SUCCESS");
             receivePacket.add("data", msgData);
             receiverWriter.println(gson.toJson(receivePacket));
 
-            // Thông báo nổi
             Map<String, String> senderInfo = UserDAO.getUserByUsername(senderUsername);
             String senderFullName = senderInfo != null ? senderInfo.get("fullName") : senderUsername;
 
@@ -301,7 +297,6 @@ public class PrivateChatHandler {
         sendResponse(writer, "GET_CHAT_HISTORY_RESPONSE", "SUCCESS", "Tải lịch sử chat thành công!", resData);
     }
 
-    // SQLite hiểu LIMIT âm là không giới hạn, nên ép về khoảng 1..MAX_HISTORY_LIMIT
     private static int readHistoryLimit(JsonObject data) {
         int limit = data.has("limit") ? data.get("limit").getAsInt() : DEFAULT_HISTORY_LIMIT;
         if (limit <= 0) {
@@ -310,7 +305,6 @@ public class PrivateChatHandler {
         return Math.min(limit, MAX_HISTORY_LIMIT);
     }
 
-    // Client gửi khi đang mở hội thoại mà có tin mới
     private static void handleMarkMessagesRead(JsonObject data, PrintWriter writer, String currentUsername) {
         if (!data.has("conversationId")) {
             return;
@@ -338,7 +332,7 @@ public class PrivateChatHandler {
         writer.println(gson.toJson(res));
     }
 
-    // Trả về null nếu không có replyToMessageId; trả về -1 nếu sai kiểu hoặc <= 0; trả về ID hợp lệ (> 0)
+    // Trả về null nếu không có replyToMessageId
     public static Integer parseOptionalReplyId(JsonObject data) {
         if (data == null || !data.has("replyToMessageId") || data.get("replyToMessageId").isJsonNull()) {
             return null;
